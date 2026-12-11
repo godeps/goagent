@@ -13,6 +13,7 @@ storage, scheduling and IM integration outside the SDK.
 | `runner` | Supervised native Codex and Claude Code turns (extracted from GoIM) |
 | `driver/codex` | Shared native App Server thread/turn helpers |
 | `driver/claude` | Shared Claude SDK message consumption and query entrypoint |
+| `driver/interactive/*` | Ten relocated interactive agent drivers and explicit registry |
 
 Read [architecture and migration plan](docs/architecture.zh-CN.md) for scope,
 security, dependency direction, acceptance gates, and remaining migrations.
