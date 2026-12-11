@@ -51,3 +51,11 @@ P1-P3 可独立发布和回滚；P4-P6 不应在缺失真实 CLI 验收时宣称
 - 原 provider-specific opt-in 测试改为显式 JSON fixture，不直接读取 GoIM 私有配置。
 - 本地 GoAgent 全量 go test、race、vet 通过；真实 Codex 0.175.0 对本地 Responses 请求捕获服务的新建/恢复与 effort 验证通过，系统自带 0.146.0 未达到本地服务请求验收。
 - 仍需完成 Saker 剩余外部内核 transport 统一、其它宿主接入、多商业模型真实端到端与多平台验收。迁移不等于 v1.0 生产认证。
+
+## 共享子进程协议 transport
+
+- `transport/stdio` 管理显式 CLI、环境变量、stdio 和子进程回收；默认不继承环境，宿主可注入 trace context；宿主负责沙箱及进程树策略。
+- `transport/acp` 使用原生 ACP SDK 握手，不替宿主处理授权、权限审批、MCP 或日志脱敏。
+- `transport/jsonl` 提供有界 JSON 对象帧、完整换行、取消与关闭；不将 EOF 解释为成功。
+- Saker 的 DSH/OpenCode ACP 和 Pi JSONL transport 可共享以上组件；其 native kernel 事件投影、Pi 会话锁、工具审批与 trace 保留在 Saker。
+- 新 transport 是独立实现，未将 Saker SKL-1.0 源码重新许可到 GoAgent。
