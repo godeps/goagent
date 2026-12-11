@@ -2,9 +2,9 @@ package qoder
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -20,7 +20,7 @@ import (
 )
 
 // qoderSession manages a multi-turn Qoder conversation.
-// Each Send() spawns `qodercli -p -f stream-json --input-format stream-json -q`
+// Each Send() spawns `qodercli -p --output-format stream-json --input-format stream-json`
 // and writes the prompt to stdin as a single stream-json user frame.
 // Subsequent turns use `-r <sessionID>` to resume the conversation.
 type qoderSession struct {
@@ -35,6 +35,10 @@ type qoderSession struct {
 	ctx            context.Context
 	cancel         context.CancelFunc
 	wg             sync.WaitGroup
+	lifecycleMu    sync.Mutex
+	busy           bool
+	closeOnce      sync.Once
+	closeErr       error
 	alive          atomic.Bool
 	startupWarning string
 
@@ -82,8 +86,28 @@ func newQoderSession(ctx context.Context, cmd string, extraArgs []string, workDi
 }
 
 func (qs *qoderSession) Send(prompt string, messageID string, images []core.ImageAttachment, files []core.FileAttachment) error {
+	qs.lifecycleMu.Lock()
+	if !qs.alive.Load() {
+		qs.lifecycleMu.Unlock()
+		return errors.New("session is closed")
+	}
+	if qs.busy {
+		qs.lifecycleMu.Unlock()
+		return core.ErrAgentTurnBusy
+	}
+	qs.busy = true
+	qs.wg.Add(1)
+	qs.lifecycleMu.Unlock()
+	handedOff := false
+	defer func() {
+		if !handedOff {
+			qs.releaseTurn()
+			qs.wg.Done()
+		}
+	}()
+
 	if len(images) > 0 {
-		slog.Warn("qoderSession: images not supported, ignoring")
+		return errors.New("qoder: image attachments unsupported")
 	}
 	if len(files) > 0 {
 		filePaths := core.SaveFilesToDisk(qs.workDir, messageID, files)
@@ -98,7 +122,7 @@ func (qs *qoderSession) Send(prompt string, messageID string, images []core.Imag
 	// starting with "-" as an unknown option, and cc-connect prepends
 	// "--- Reply chain ..." when a message is a reply, which previously broke
 	// parsing with `error: unknown option '--'`.
-	args := append(append([]string{}, qs.extraArgs...), "-p", "-f", "stream-json", "--input-format", "stream-json", "-q", "-w", qs.workDir)
+	args := append(append([]string{}, qs.extraArgs...), "-p", "--output-format", "stream-json", "--input-format", "stream-json", "-w", qs.workDir)
 
 	sid := qs.CurrentSessionID()
 	if sid != "" {
@@ -125,6 +149,8 @@ func (qs *qoderSession) Send(prompt string, messageID string, images []core.Imag
 		cmd.Env = core.MergeEnv(os.Environ(), qs.extraEnv)
 	}
 	prepareCmdForKill(cmd)
+	cmd.Cancel = func() error { return forceKillCmd(cmd) }
+	cmd.WaitDelay = 2 * time.Second
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -133,13 +159,15 @@ func (qs *qoderSession) Send(prompt string, messageID string, images []core.Imag
 
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
+		_ = stdin.Close()
 		return fmt.Errorf("qoderSession: stdout pipe: %w", err)
 	}
 
-	var stderrBuf bytes.Buffer
-	cmd.Stderr = &stderrBuf
+	cmd.Stderr = io.Discard
 
 	if err := cmd.Start(); err != nil {
+		_ = stdin.Close()
+		_ = stdout.Close()
 		return fmt.Errorf("qoderSession: start: %w", err)
 	}
 
@@ -156,128 +184,124 @@ func (qs *qoderSession) Send(prompt string, messageID string, images []core.Imag
 	if err != nil {
 		_ = stdin.Close()
 		_ = forceKillCmd(cmd)
-		qs.wg.Add(1)
-		go qs.readLoop(cmd, stdout, &stderrBuf)
+		handedOff = true
+		go qs.readLoop(cmd, stdout)
 		return fmt.Errorf("qoderSession: marshal prompt: %w", err)
 	}
 	if _, err := stdin.Write(append(frame, '\n')); err != nil {
 		_ = stdin.Close()
 		_ = forceKillCmd(cmd)
-		qs.wg.Add(1)
-		go qs.readLoop(cmd, stdout, &stderrBuf)
+		handedOff = true
+		go qs.readLoop(cmd, stdout)
 		return fmt.Errorf("qoderSession: write stdin: %w", err)
 	}
 	if err := stdin.Close(); err != nil {
 		_ = forceKillCmd(cmd)
-		qs.wg.Add(1)
-		go qs.readLoop(cmd, stdout, &stderrBuf)
+		handedOff = true
+		go qs.readLoop(cmd, stdout)
 		return fmt.Errorf("qoderSession: close stdin: %w", err)
 	}
 
-	qs.wg.Add(1)
-	go qs.readLoop(cmd, stdout, &stderrBuf)
+	handedOff = true
+	go qs.readLoop(cmd, stdout)
 
 	return nil
 }
 
-func (qs *qoderSession) readLoop(cmd *exec.Cmd, stdout io.ReadCloser, stderrBuf *bytes.Buffer) {
+// releaseTurn is called only by the owner of the current turn.
+func (qs *qoderSession) releaseTurn() {
+	qs.lifecycleMu.Lock()
+	qs.busy = false
+	qs.lifecycleMu.Unlock()
+}
+
+func (qs *qoderSession) readLoop(cmd *exec.Cmd, stdout io.ReadCloser) {
 	defer qs.wg.Done()
-
-	var gotResult bool
-	var nonJSONLines []string
-
+	var terminal *streamEvent
+	var protocolErr error
 	scanner := bufio.NewScanner(stdout)
-	scanner.Buffer(make([]byte, 0, 64*1024), 10*1024*1024)
-
+	scanner.Buffer(make([]byte, 64*1024), 10*1024*1024)
 	for scanner.Scan() {
-		line := scanner.Text()
-		if line == "" {
+		if scanner.Text() == "" {
 			continue
 		}
-
 		var raw streamEvent
-		if err := json.Unmarshal([]byte(line), &raw); err != nil {
-			slog.Debug("qoderSession: non-JSON line", "line", truncStr(line, 100))
-			nonJSONLines = append(nonJSONLines, line)
+		if err := json.Unmarshal(scanner.Bytes(), &raw); err != nil {
+			// Native diagnostics may be non-JSON; never treat those lines as an answer.
 			continue
 		}
-
-		if raw.Type == "result" {
-			gotResult = true
+		if raw.SessionID != "" {
+			if sid := qs.CurrentSessionID(); sid != "" && sid != raw.SessionID {
+				protocolErr = errors.New("qoder native session identity changed")
+				_ = forceKillCmd(cmd)
+				break
+			}
+			qs.sessionID.Store(raw.SessionID)
 		}
-		qs.handleEvent(&raw)
+		if raw.Type == "result" {
+			if terminal != nil {
+				protocolErr = errors.New("qoder emitted multiple terminal results")
+				_ = forceKillCmd(cmd)
+				break
+			}
+			terminal = &raw
+			continue
+		}
+		if terminal == nil {
+			qs.handleEvent(&raw)
+		}
 	}
-
 	scanErr := scanner.Err()
 	if scanErr != nil {
-		slog.Error("qoderSession: scanner error", "error", scanErr)
+		_ = forceKillCmd(cmd)
 	}
-
-	// Wait for process to exit.
 	exitErr := cmd.Wait()
-
-	// If we already got a result event, the turn completed normally.
-	if gotResult {
-		if exitErr != nil {
-			stderrMsg := strings.TrimSpace(stderrBuf.String())
-			if stderrMsg != "" {
-				slog.Warn("qoderSession: process exited with error after result", "error", exitErr, "stderr", truncStr(stderrMsg, 200))
-			}
+	// Mark the turn settled before delivering terminal events so a caller
+	// observing the result can immediately send the next turn.
+	// Serialize the release and terminal enqueue: a concurrent Send must
+	// not overtake the previous terminal.
+	qs.lifecycleMu.Lock()
+	defer qs.lifecycleMu.Unlock()
+	qs.busy = false
+	if qs.ctx.Err() != nil {
+		return
+	}
+	err := protocolErr
+	if err == nil && scanErr != nil {
+		err = fmt.Errorf("qoder stream: %w", scanErr)
+	}
+	if err == nil && exitErr != nil {
+		err = fmt.Errorf("qoder process: %w", exitErr)
+	}
+	if err == nil && terminal == nil {
+		err = errors.New("qoder exited without an explicit result")
+	}
+	if err != nil {
+		select {
+		case qs.events <- core.Event{Type: core.EventError, Error: err, Done: true, SessionID: qs.CurrentSessionID()}:
+		case <-qs.ctx.Done():
 		}
 		return
 	}
-
-	// No result event was received — emit a fallback to prevent the engine
-	// from hanging forever on the events channel.
-	if len(nonJSONLines) > 0 {
-		// qodercli produced plain text instead of stream-json; forward it
-		// as a result so the user at least sees the response.
-		slog.Warn("qoderSession: no result event, falling back to plain-text output", "lines", len(nonJSONLines))
-		text := strings.Join(nonJSONLines, "\n")
-		evt := core.Event{Type: core.EventResult, Content: text, SessionID: qs.CurrentSessionID(), Done: true}
-		select {
-		case qs.events <- evt:
-		case <-qs.ctx.Done():
-		}
-	} else if exitErr != nil {
-		// Process failed with no usable output.
-		stderrMsg := strings.TrimSpace(stderrBuf.String())
-		if stderrMsg == "" {
-			stderrMsg = exitErr.Error()
-		}
-		slog.Error("qoderSession: process failed with no result", "error", exitErr, "stderr", truncStr(stderrMsg, 200))
-		evt := core.Event{Type: core.EventError, Error: fmt.Errorf("%s", stderrMsg)}
-		select {
-		case qs.events <- evt:
-		case <-qs.ctx.Done():
-		}
-	} else if scanErr != nil {
-		// Scanner error with no output.
-		evt := core.Event{Type: core.EventError, Error: fmt.Errorf("read stdout: %w", scanErr)}
-		select {
-		case qs.events <- evt:
-		case <-qs.ctx.Done():
-		}
-	} else {
-		// Process exited cleanly but produced nothing at all.
-		slog.Warn("qoderSession: process exited with no output and no result event")
-		evt := core.Event{Type: core.EventResult, Content: "", SessionID: qs.CurrentSessionID(), Done: true}
-		select {
-		case qs.events <- evt:
-		case <-qs.ctx.Done():
-		}
-	}
+	qs.handleResult(terminal)
 }
 
 // ── stream-json event structures ─────────────────────────────
 
 type streamEvent struct {
-	Type      string         `json:"type"`
-	Subtype   string         `json:"subtype"`
-	SessionID string         `json:"session_id"`
-	Done      bool           `json:"done"`
-	Message   *streamMessage `json:"message"`
-	Result    string         `json:"result"` // qodercli 0.2.x: final text in top-level result field
+	Type      string `json:"type"`
+	Subtype   string `json:"subtype"`
+	SessionID string `json:"session_id"`
+	Done      bool   `json:"done"`
+	IsError   bool   `json:"is_error"`
+	Usage     struct {
+		Input      int `json:"input_tokens"`
+		Output     int `json:"output_tokens"`
+		CacheRead  int `json:"cache_read_input_tokens"`
+		CacheWrite int `json:"cache_creation_input_tokens"`
+	} `json:"usage"`
+	Message *streamMessage `json:"message"`
+	Result  string         `json:"result"` // qodercli 0.2.x: final text in top-level result field
 }
 
 type streamMessage struct {
@@ -411,6 +435,13 @@ func (qs *qoderSession) setAssistantTextLocked(messageID, text string) {
 }
 
 func (qs *qoderSession) handleResult(ev *streamEvent) {
+	if ev.IsError || (ev.Subtype != "" && ev.Subtype != "success") {
+		select {
+		case qs.events <- core.Event{Type: core.EventError, Error: errors.New("qoder reported unsuccessful result"), Done: true, SessionID: qs.CurrentSessionID()}:
+		case <-qs.ctx.Done():
+		}
+		return
+	}
 	var finalText string
 
 	// qodercli <0.2: result text is in message.content[].text
@@ -430,7 +461,7 @@ func (qs *qoderSession) handleResult(ev *streamEvent) {
 		finalText = ev.Result
 	}
 
-	evt := core.Event{Type: core.EventResult, Content: finalText, SessionID: qs.CurrentSessionID(), Done: true}
+	evt := core.Event{Type: core.EventResult, Content: finalText, SessionID: qs.CurrentSessionID(), Done: true, InputTokens: ev.Usage.Input, OutputTokens: ev.Usage.Output, CacheReadInputTokens: ev.Usage.CacheRead, CacheCreationInputTokens: ev.Usage.CacheWrite}
 	select {
 	case qs.events <- evt:
 	case <-qs.ctx.Done():
@@ -439,7 +470,7 @@ func (qs *qoderSession) handleResult(ev *streamEvent) {
 }
 
 func (qs *qoderSession) RespondPermission(_ string, _ core.PermissionResult) error {
-	return nil
+	return errors.New("qoder interactive approval unsupported")
 }
 
 func (qs *qoderSession) Events() <-chan core.Event {
@@ -456,20 +487,21 @@ func (qs *qoderSession) Alive() bool {
 }
 
 func (qs *qoderSession) Close() error {
-	qs.alive.Store(false)
-	qs.cancel()
-	done := make(chan struct{})
-	go func() {
-		qs.wg.Wait()
-		close(done)
-	}()
-	select {
-	case <-done:
-		close(qs.events)
-	case <-time.After(8 * time.Second):
-		slog.Warn("qoderSession: close timed out, abandoning wg.Wait")
-	}
-	return nil
+	qs.closeOnce.Do(func() {
+		qs.cancel()
+		qs.lifecycleMu.Lock()
+		qs.alive.Store(false)
+		qs.lifecycleMu.Unlock()
+		done := make(chan struct{})
+		go func() { qs.wg.Wait(); close(done) }()
+		select {
+		case <-done:
+			close(qs.events)
+		case <-time.After(8 * time.Second):
+			qs.closeErr = errors.New("qoder shutdown did not confirm process cleanup")
+		}
+	})
+	return qs.closeErr
 }
 
 // ── helpers ──────────────────────────────────────────────────

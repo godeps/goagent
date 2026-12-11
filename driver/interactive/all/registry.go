@@ -6,6 +6,7 @@ import (
 	"github.com/godeps/goagent/driver/interactive/acp"
 	"github.com/godeps/goagent/driver/interactive/antigravity"
 	"github.com/godeps/goagent/driver/interactive/claudecode"
+	"github.com/godeps/goagent/driver/interactive/codebuddy"
 	"github.com/godeps/goagent/driver/interactive/codex"
 	"github.com/godeps/goagent/driver/interactive/copilot"
 	"github.com/godeps/goagent/driver/interactive/cursor"
@@ -29,6 +30,7 @@ func NewRegistry() *interactive.Registry {
 		"pi":          pi.New,
 		"gemini":      gemini.New,
 		"codex":       codex.New,
+		"codebuddy":   codebuddy.New,
 		"claudecode":  claudecode.New,
 		"antigravity": antigravity.New,
 		"copilot":     copilot.New,
