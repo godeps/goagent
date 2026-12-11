@@ -1,9 +1,9 @@
 github.com/BurntSushi/toml v1.6.0 h1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=
 github.com/BurntSushi/toml v1.6.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
-github.com/a2aproject/a2a-go/v2 v2.9.0 h1:BmpIVxF1UrB6mmWj1Mg3nFujvLDPWhs8rGEf9QqGbUk=
-github.com/a2aproject/a2a-go/v2 v2.9.0/go.mod h1:UrxIRm1qmHm1kDoEk5PXRHc+4WGw0OEnZFuavMOH+24=
-github.com/coder/acp-go-sdk v0.20.0 h1:nrDOWYLy7a32ZNi6OYqw1oDhr5j34pfKPXmGoxYlvBc=
-github.com/coder/acp-go-sdk v0.20.0/go.mod h1:yKzM/3R9uELp4+nBAwwtkS0aN1FOFjo11CNPy37yFko=
+github.com/a2aproject/a2a-go/v2 v2.9.1-0.20261207153336-1f826801fc88 h1:oEZckOUrF1sp07v9G3Cj+SxOPDoUiPyHs/QWXDCYdG8=
+github.com/a2aproject/a2a-go/v2 v2.9.1-0.20261207153336-1f826801fc88/go.mod h1:QdFU61Gl16r0Jy5GeqDtKtf2wiwjfuY0PaO8lz9ecmw=
+github.com/coder/acp-go-sdk v0.20.1-0.20261124145003-35272678141a h1:Ne9k2p5OK6wvpul4Cj1VhX44b8c+/cKuR76GrODQ+L0=
+github.com/coder/acp-go-sdk v0.20.1-0.20261124145003-35272678141a/go.mod h1:yKzM/3R9uELp4+nBAwwtkS0aN1FOFjo11CNPy37yFko=
 github.com/creack/pty v1.1.24 h1:bJrF4RRfyJnbTJqzRLHzcGaZK1NeM5kTC9jGgovnR1s=
 github.com/creack/pty v1.1.24/go.mod h1:08sCNb52WyoAwi2QDyzUCTgcvVFhUzewun7wtTfvcwE=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
