@@ -12,6 +12,21 @@ import (
 	"github.com/godeps/goagent/transport/stdio"
 )
 
+// ProtocolVersion is the negotiated ACP wire version, distinct from the
+// upstream generated schema release.
+const ProtocolVersion = native.ProtocolVersionNumber
+const SchemaVersion = native.SchemaVersion
+
+// ValidateProtocolVersion rejects an absent or unsupported negotiated version.
+// Legacy vendor adapters use this same check without requiring every vendor
+// extension to be expressible in the official typed schema.
+func ValidateProtocolVersion(version int) error {
+	if version != ProtocolVersion {
+		return fmt.Errorf("unsupported ACP protocol version %d (expected %d)", version, ProtocolVersion)
+	}
+	return nil
+}
+
 type Options struct {
 	Process          stdio.Options
 	Handler          native.Client
@@ -40,10 +55,14 @@ func Dial(ctx context.Context, opts Options) (*Client, error) {
 	}
 	hello, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	result, err := conn.Initialize(hello, native.InitializeRequest{ProtocolVersion: native.ProtocolVersionNumber, ClientCapabilities: opts.Capabilities})
+	result, err := conn.Initialize(hello, native.InitializeRequest{ProtocolVersion: ProtocolVersion, ClientCapabilities: opts.Capabilities})
 	if err != nil {
 		p.Close()
 		return nil, fmt.Errorf("ACP initialize: %w", err)
+	}
+	if err := ValidateProtocolVersion(int(result.ProtocolVersion)); err != nil {
+		_ = p.Close()
+		return nil, err
 	}
 	return &Client{Connection: conn, Initialized: result, process: p}, nil
 }

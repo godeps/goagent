@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	core "github.com/godeps/goagent/driver/interactive/support"
+	sharedacp "github.com/godeps/goagent/transport/acp"
 )
 
 // listSessionsProbeTimeout bounds how long we wait for a one-shot
@@ -134,7 +135,7 @@ func (a *Agent) probeSpawn(ctx context.Context, cwd string) (*transport, *bytes.
 // transport and returns the parsed initialize result.
 func probeInitialize(ctx context.Context, tr *transport) (*acpInitializeResult, error) {
 	raw, err := tr.call(ctx, "initialize", map[string]any{
-		"protocolVersion": 1,
+		"protocolVersion": sharedacp.ProtocolVersion,
 		"clientCapabilities": map[string]any{
 			"fs":       map[string]any{"readTextFile": false, "writeTextFile": false},
 			"terminal": false,
@@ -147,6 +148,9 @@ func probeInitialize(ctx context.Context, tr *transport) (*acpInitializeResult, 
 	var res acpInitializeResult
 	if err := json.Unmarshal(raw, &res); err != nil {
 		return nil, fmt.Errorf("acp: probe parse initialize: %w", err)
+	}
+	if err := sharedacp.ValidateProtocolVersion(res.ProtocolVersion); err != nil {
+		return nil, err
 	}
 	return &res, nil
 }
