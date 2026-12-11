@@ -668,3 +668,52 @@ func writeFakeQoderScript(t *testing.T, dir, shellScript, powershellScript strin
 		t.Fatalf("write fake qodercli: %v", err)
 	}
 }
+
+func TestStrictNativeTerminal(t *testing.T) {
+	for _, tc := range []struct {
+		name, script string
+		want         core.EventType
+	}{
+		{"empty", "exit 0", core.EventError},
+		{"plain", "echo not-a-protocol-result; exit 0", core.EventError},
+		{"native-error", "printf '%s\\n' '{\"type\":\"result\",\"subtype\":\"error_max_turns\",\"is_error\":true,\"session_id\":\"s\"}'", core.EventError},
+		{"nonzero-after-result", "printf '%s\\n' '{\"type\":\"result\",\"subtype\":\"success\",\"session_id\":\"s\"}'; exit 1", core.EventError},
+		{"success", "printf '%s\\n' '{\"type\":\"result\",\"subtype\":\"success\",\"session_id\":\"s\",\"usage\":{\"input_tokens\":7,\"output_tokens\":3}}'", core.EventResult},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if runtime.GOOS == "windows" {
+				t.Skip("POSIX fixture")
+			}
+			dir := t.TempDir()
+			bin := filepath.Join(dir, "fake-qoder")
+			if err := os.WriteFile(bin, []byte("#!/bin/sh\nIFS= read -r frame || true\n"+tc.script+"\n"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			s, err := newQoderSession(t.Context(), bin, nil, dir, "", "default", "", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			if err = s.Send("test", "", nil, nil); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case e := <-s.Events():
+				if e.Type != tc.want || !e.Done {
+					t.Fatalf("terminal = %+v", e)
+				}
+				if tc.want == core.EventResult && (e.InputTokens != 7 || e.OutputTokens != 3) {
+					t.Fatal("missing usage")
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("missing terminal")
+			}
+			if err = s.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if err = s.Close(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
