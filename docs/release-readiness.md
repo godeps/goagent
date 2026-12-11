@@ -63,3 +63,12 @@ live acceptance evidence in this round.
    before production/public release.
 5. Publish v1.0 only when all required acceptance checks pass. A staged
    milestone must not be described as production certification.
+
+## Security gate
+
+Local govulncheck identified five reachable standard-library advisories with
+Go 1.27.4: GO-2026-7052, GO-2026-7051, GO-2026-7049, GO-2026-7038,
+GO-2026-7037. The fixed Go 1.27.5 toolchain was downloaded and used to repeat
+the scan, which returned no vulnerabilities (exit 0). The module minimum
+is raised to 1.27.5. Hosts must also build with the fixed toolchain.
+This does not replace host dependency scans or a production security review.
