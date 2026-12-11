@@ -10,8 +10,9 @@ The embedding host must authorize workspaces, process environment and tools,
 route approvals and validate native session ownership. Do not accept arbitrary
 untrusted driver options or apply these legacy CLI adapters as sandbox guarantees.
 
-Migrated drivers: ACP, Copilot, Cursor, Devin, iFlow, Kimi, OpenCode, Qoder,
-Reasonix, tmux. The provider-specific tests are transferred with the code.
-Codex, Claude Code, Antigravity, Gemini and Pi interactive adapters retain
-host-specific behavior in GoIM pending subsequent extraction and host integration
-regressions; Codex and Claude per-turn native drivers are already in runner.
+Bundled drivers: ACP, Antigravity, Claude Code, CodeBuddy, Codex,
+Copilot, Cursor, Devin, Gemini, Kimi, OpenCode, Pi, Qoder, Reasonix, tmux.
+All formerly duplicated GoIM interactive driver implementations are in
+GoAgent. GoIM retains host-specific integration tests and policy. iFlow is
+removed, not silently mapped to another driver. For release evidence use
+all.Catalog and docs/release-readiness.md.

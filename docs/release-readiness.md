@@ -18,7 +18,7 @@ are observed individual inference turns, not a benchmark distribution.
 | Pi | 1.3.0 | Authentication error | Not run | Default model openai/gpt-6.2-sol auth check not_ready; no credentials changed |
 | Antigravity | 1.5.29 | Startup timeout | Not run | ACP initialize succeeds, session/new times out; repeated |
 | Qoder | 1.1.102 | 150s deadline | Not run | Retried modern output-format flag; direct print probe also timed out |
-| iFlow | 0.4.12 | 150s deadline | Not run | Further diagnosis needed |
+| iFlow | — | — | — | Removed from supported scope by operator |
 
 No raw response text, native session IDs or credentials are included here.
 Three profiles passed these narrowly scoped live probes; this does not certify
@@ -49,7 +49,7 @@ live acceptance evidence in this round.
 ## Remaining v1.0 gates
 
 1. Restore or explicitly configure the authorized Pi provider, diagnose Agy
-   session/new and Qoder/iFlow deadlines, and run live acceptance on remaining
+   session/new and Qoder deadlines, and run live acceptance on remaining
    supported profiles. No credential copying or implicit fallback.
 2. Verify declared Goal, steering, attachments, approval and cancellation
    behaviors on native agents; long-running jobs, reconnect, overlapping
@@ -72,3 +72,21 @@ GO-2026-7037. The fixed Go 1.27.5 toolchain was downloaded and used to repeat
 the scan, which returned no vulnerabilities (exit 0). The module minimum
 is raised to 1.27.5. Hosts must also build with the fixed toolchain.
 This does not replace host dependency scans or a production security review.
+
+
+## v1 API boundary
+
+The 2026-12-12 release request removes iFlow from the supported registry
+and accepts the recorded live-agent evidence as the basis for release work.
+Failed or unexecuted vendor probes remain explicitly unverified; they are
+not converted to passes. Stable library contracts are distinct from a
+production-certified vendor/account/host profile. The bundled catalog
+exposes this distinction. A missing capability never satisfies a host
+requirement. Legacy CLI adapters cannot be used as sandbox guarantees.
+
+The stable SDK surface is the root capability contract, interactive
+registry/session/finite-turn API, runner, shared transports, and native
+protocol helper packages. Provider-specific options and experimental
+integrations are version- and profile-dependent. GoIM and Saker migration
+verification is tracked separately from application-specific deployments;
+no claim of full downstream migration or production certification is made.
