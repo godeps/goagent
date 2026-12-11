@@ -4,8 +4,8 @@ go 1.27.5
 
 require (
 	github.com/BurntSushi/toml v1.6.0
-	github.com/a2aproject/a2a-go/v2 v2.9.0
-	github.com/coder/acp-go-sdk v0.20.0
+	github.com/a2aproject/a2a-go/v2 v2.9.1-0.20261207153336-1f826801fc88
+	github.com/coder/acp-go-sdk v0.20.1-0.20261124145003-35272678141a
 	github.com/creack/pty v1.1.24
 	github.com/godeps/claude-agent-sdk-go v0.3.8-0.20261110165047-2ec71aa46674
 	github.com/godeps/codebuddy-agent-sdk-go v0.3.0

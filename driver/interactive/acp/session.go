@@ -17,6 +17,7 @@ import (
 
 	"github.com/godeps/goagent/driver/interactive/internal/acpcommands"
 	core "github.com/godeps/goagent/driver/interactive/support"
+	sharedacp "github.com/godeps/goagent/transport/acp"
 )
 
 // toolInputCacheMaxEntries caps toolInputByID growth; beyond this we evict
@@ -212,7 +213,7 @@ func newACPSession(ctx context.Context, cfg acpSessionConfig) (*acpSession, erro
 // SetLiveMode / PermissionModes can answer correctly.
 func (s *acpSession) handshake(resumeSessionID string, authMethod string) error {
 	initParams := map[string]any{
-		"protocolVersion": 1,
+		"protocolVersion": sharedacp.ProtocolVersion,
 		"clientCapabilities": map[string]any{
 			"fs": map[string]any{
 				"readTextFile":  false,
@@ -240,6 +241,9 @@ func (s *acpSession) handshake(resumeSessionID string, authMethod string) error 
 	var initOut acpInitializeResult
 	if err := json.Unmarshal(res, &initOut); err != nil {
 		return fmt.Errorf("acp: parse initialize result: %w", err)
+	}
+	if err := sharedacp.ValidateProtocolVersion(initOut.ProtocolVersion); err != nil {
+		return err
 	}
 	listSupported := len(initOut.AgentCapabilities.SessionCapabilities.List) > 0
 	resumeSupported := len(initOut.AgentCapabilities.SessionCapabilities.Resume) > 0

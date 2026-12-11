@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	sharedacp "github.com/godeps/goagent/transport/acp"
 	"io"
 	"log/slog"
 	"math"
@@ -152,10 +153,20 @@ func newAgyACPSession(ctx context.Context, command string, extraArgs []string, w
 }
 
 func (s *agyACPSession) initializeACP(resumeID string) error {
-	if _, err := s.callACP("initialize", map[string]any{
-		"protocolVersion": 1, "clientCapabilities": map[string]any{},
+	raw, err := s.callACP("initialize", map[string]any{
+		"protocolVersion": sharedacp.ProtocolVersion, "clientCapabilities": map[string]any{},
 		"clientInfo": map[string]any{"name": "cc-connect", "version": "1"},
-	}); err != nil {
+	})
+	if err != nil {
+		return err
+	}
+	var hello struct {
+		ProtocolVersion int `json:"protocolVersion"`
+	}
+	if err = json.Unmarshal(raw, &hello); err != nil {
+		return fmt.Errorf("antigravity ACP initialize: %w", err)
+	}
+	if err = sharedacp.ValidateProtocolVersion(hello.ProtocolVersion); err != nil {
 		return err
 	}
 	method := "session/new"

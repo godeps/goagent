@@ -99,3 +99,16 @@ GOAGENT_LIVE_AGENTS=codex,claudecode,codebuddy go test ./acceptance -run '^TestL
 See [release readiness](docs/release-readiness.md) for the current evidence,
 unsupported features, and the remaining v1.0 gates. A fixture pass is not
 equivalent to live provider or production acceptance.
+
+### CI and protocol dependency policy
+
+GitHub Actions is manual-only (`workflow_dispatch`). Run **SDK CI** from
+the Actions page when validation is needed; pushes and pull requests do not
+start checks automatically. The Linux unit/race/vet/security and native
+Windows/macOS jobs remain enabled.
+
+The protocol dependency audit is recorded in
+[docs/protocol-dependencies.md](docs/protocol-dependencies.md). SDK module
+versions, generated schema versions and negotiated wire protocol versions
+are distinct. The vendor-specific ACP compatibility adapters still retain
+their extension handling.
