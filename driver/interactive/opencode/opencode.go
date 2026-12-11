@@ -42,6 +42,7 @@ type Agent struct {
 	modelCachePath       string
 	persistentModelCache *opencodePersistentModelCache
 	refreshingModelCache bool
+	stopped              bool
 	refreshWg            sync.WaitGroup // tracks in-flight background model-cache refresh goroutines
 	mu                   sync.RWMutex
 }
@@ -368,7 +369,7 @@ func (a *Agent) persistentModels() []core.ModelOption {
 func (a *Agent) startPersistentModelRefresh(snapshot opencodeModelDiscoverySnapshot, allowColdStart bool) {
 	a.mu.Lock()
 	hasPersistentModels := a.persistentModelCache != nil && len(a.persistentModelCache.Models) > 0
-	if (!allowColdStart && !hasPersistentModels) || a.refreshingModelCache {
+	if a.stopped || (!allowColdStart && !hasPersistentModels) || a.refreshingModelCache {
 		a.mu.Unlock()
 		return
 	}
@@ -561,7 +562,13 @@ func (a *Agent) ListSessions(_ context.Context) ([]core.AgentSessionInfo, error)
 	return listOpencodeSessions(cmd, workDir)
 }
 
-func (a *Agent) Stop() error { return nil }
+func (a *Agent) Stop() error {
+	a.mu.Lock()
+	a.stopped = true
+	a.mu.Unlock()
+	a.refreshWg.Wait()
+	return nil
+}
 
 // DeleteSession implements core.SessionDeleter via `opencode session delete <id>`.
 func (a *Agent) DeleteSession(_ context.Context, sessionID string) error {
