@@ -41,3 +41,13 @@
 P1-P3 可独立发布和回滚；P4-P6 不应在缺失真实 CLI 验收时宣称完成。
 每个迁移 PR 单独验证和合并；禁止在宿主仍不兼容时删除旧驱动。私有 Go module 使用宿主既有授权配置 GOPRIVATE/Git 凭证，不提交 token 或本地 replace。
 重新公开需检查授权、上游许可、所有传递依赖可访问，重新执行干净构建。
+
+
+## 2026-12-11：完整 GoIM 交互驱动迁移验收
+
+- 15/15 GoIM 交互驱动集中到 GoAgent；Antigravity hook relay 一并迁移。
+- GoIM 的旧 import path 仅保留 facade；宿主级原生 Goal、进度卡片、Pi /ps 以及 Gemini 多工作区隔离 fixture 留在宿主。
+- Claude Code 的 IM 提示词改为显式 host_system_prompt，由 GoIM 注入；独立 SDK 默认不注入宿主提示词。
+- 原 provider-specific opt-in 测试改为显式 JSON fixture，不直接读取 GoIM 私有配置。
+- 本地 GoAgent 全量 go test、race、vet 通过；真实 Codex 0.175.0 对本地 Responses 请求捕获服务的新建/恢复与 effort 验证通过，系统自带 0.146.0 未达到本地服务请求验收。
+- 仍需完成 Saker 剩余外部内核 transport 统一、其它宿主接入、多商业模型真实端到端与多平台验收。迁移不等于 v1.0 生产认证。

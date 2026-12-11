@@ -13,10 +13,25 @@ storage, scheduling and IM integration outside the SDK.
 | `runner` | Supervised native Codex and Claude Code turns (extracted from GoIM) |
 | `driver/codex` | Shared native App Server thread/turn helpers |
 | `driver/claude` | Shared Claude SDK message consumption and query entrypoint |
-| `driver/interactive/*` | Ten relocated interactive agent drivers and explicit registry |
+| `driver/interactive/*` | Fifteen interactive agent drivers and explicit registry |
 
 Read [architecture and migration plan](docs/architecture.zh-CN.md) for scope,
 security, dependency direction, acceptance gates, and remaining migrations.
+
+## Interactive drivers
+
+The explicit registry in `driver/interactive/all` contains ACP, Antigravity,
+Claude Code, Codex, Copilot, Cursor, Devin, Gemini, iFlow, Kimi, OpenCode,
+Pi, Qoder, Reasonix and tmux. The host supplies trusted constructor options,
+workspace authorization and provider configuration. Claude Code accepts an
+optional `host_system_prompt`; GoAgent does not inject GoIM instructions itself.
+
+Opt-in native provider tests in the Codex and Claude Code packages take
+`CC_RUN_PROVIDER_INTEGRATION=1` and `GOAGENT_PROVIDER_FIXTURE`, an explicit
+local JSON object with fields Name, WorkDir, CodexHome and Providers (the
+provider configuration contract). Never commit fixtures containing credentials.
+The Codex CLI-only probe uses `CC_CODEX_INTEGRATION_BIN` and a local HTTP fixture;
+it is not a commercial model acceptance test.
 
 ## Install
 
