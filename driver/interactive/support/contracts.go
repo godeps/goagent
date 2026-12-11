@@ -79,3 +79,7 @@ type AgentDoctorInfo interface {
 	CLIBinaryName() string  // e.g. "claude", "codex"
 	CLIDisplayName() string // e.g. "Claude", "Codex" (for display in doctor output)
 }
+
+type SessionIDValidator interface {
+	ValidateSessionID(ctx context.Context, sessionID string) bool
+}
