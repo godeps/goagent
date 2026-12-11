@@ -37,7 +37,7 @@ it is not a commercial model acceptance test.
 
 ## Install
 
-Go 1.27.4 or newer. This is a private module; configure your authorized
+Go 1.27.5 or newer. This is a private module; configure your authorized
 GitHub credentials and `GOPRIVATE=github.com/godeps/goagent`.
 The host chooses the working directory, environment, process-tree supervision,
 and approval callback. The SDK does not download or silently substitute agents.
