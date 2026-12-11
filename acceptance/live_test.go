@@ -33,7 +33,6 @@ var profiles = []liveProfile{
 	{"pi", "pi", map[string]any{"mode": "default", "rpc": true}},
 	{"codebuddy", "codebuddy", map[string]any{"mode": "default", "tools": []string{}}},
 	{"qoder", "qodercli", map[string]any{"mode": "default"}},
-	{"iflow", "iflow", map[string]any{"mode": "default"}},
 }
 
 type turnEvidence struct {

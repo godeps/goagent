@@ -4,7 +4,7 @@ A Go SDK for connecting applications to agent runtimes. It consolidates
 reusable code from GoIM and Saker while keeping host authorization, policy,
 storage, scheduling and IM integration outside the SDK.
 
-**Status:** staged migration, not a v1.0 production-certified SDK.
+**Release scope:** GoAgent v1 API is a host-neutral integration SDK. Individual vendor integrations have distinct evidence and capabilities; a stable API is not blanket production certification for all external CLIs or downstream applications.
 
 | Package | Responsibility |
 | --- | --- |
@@ -15,7 +15,7 @@ storage, scheduling and IM integration outside the SDK.
 | `driver/claude` | Shared Claude SDK message consumption and query entrypoint |
 | `driver/a2a` | Explicitly authorized native A2A task lifecycle and event streaming |
 | `transport/*` | Shared stdio, ACP and JSONL transports |
-| `driver/interactive/*` | Sixteen interactive agent drivers and explicit registry |
+| `driver/interactive/*` | Fifteen interactive agent drivers and explicit registry |
 
 Read [architecture and migration plan](docs/architecture.zh-CN.md) for scope,
 security, dependency direction, acceptance gates, and remaining migrations.
@@ -23,7 +23,7 @@ security, dependency direction, acceptance gates, and remaining migrations.
 ## Interactive drivers
 
 The explicit registry in `driver/interactive/all` contains ACP, Antigravity,
-Claude Code, CodeBuddy, Codex, Copilot, Cursor, Devin, Gemini, iFlow, Kimi, OpenCode,
+Claude Code, CodeBuddy, Codex, Copilot, Cursor, Devin, Gemini, Kimi, OpenCode,
 Pi, Qoder, Reasonix and tmux. The host supplies trusted constructor options,
 workspace authorization and provider configuration. Claude Code accepts an
 optional `host_system_prompt`; GoAgent does not inject GoIM instructions itself.
@@ -34,6 +34,38 @@ local JSON object with fields Name, WorkDir, CodexHome and Providers (the
 provider configuration contract). Never commit fixtures containing credentials.
 The Codex CLI-only probe uses `CC_CODEX_INTEGRATION_BIN` and a local HTTP fixture;
 it is not a commercial model acceptance test.
+
+## Finite turns and native sessions
+
+Use `interactive.RunTurn` when a host wants a finite, owned native turn.
+It requires an explicit successful terminal result and session identity,
+denies unspecified approvals, rejects reused approval IDs and closes the
+session on every exit. It never retries an uncertain submission. For
+persistent native goals, steering and autonomous events use the lower-level
+`AgentSession` API. Host permissions, budgets, authentication, sandboxing
+and descendant-process supervision remain host responsibilities.
+
+```go
+registry := all.NewRegistry()
+agent, err := registry.Create("codex", map[string]any{
+    "cmd": "codex", "work_dir": authorizedWorkspace,
+    "backend": "app_server", "mode": "suggest",
+})
+if err != nil { return err }
+defer agent.Stop()
+
+result, err := interactive.RunTurn(ctx, agent, interactive.TurnRequest{
+    Prompt: "Reply with a short summary.",
+}, nil, nil)
+if err != nil || result.State != interactive.TurnCompleted {
+    // Reconcile an uncertain submission before any retry.
+    return fmt.Errorf("agent turn: %v (state %s)", err, result.State)
+}
+```
+
+`all.Catalog()` distinguishes live text/resume evidence from protocol tests.
+It is not a dynamic account-readiness check. Use `RequireCapabilities` to
+reject missing runtime contracts. iFlow is no longer bundled.
 
 ## Install
 

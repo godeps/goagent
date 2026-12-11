@@ -12,7 +12,6 @@ import (
 	"github.com/godeps/goagent/driver/interactive/cursor"
 	"github.com/godeps/goagent/driver/interactive/devin"
 	"github.com/godeps/goagent/driver/interactive/gemini"
-	"github.com/godeps/goagent/driver/interactive/iflow"
 	"github.com/godeps/goagent/driver/interactive/kimi"
 	"github.com/godeps/goagent/driver/interactive/opencode"
 	"github.com/godeps/goagent/driver/interactive/pi"
@@ -36,7 +35,6 @@ func NewRegistry() *interactive.Registry {
 		"copilot":     copilot.New,
 		"cursor":      cursor.New,
 		"devin":       devin.New,
-		"iflow":       iflow.New,
 		"kimi":        kimi.New,
 		"opencode":    opencode.New,
 		"qoder":       qoder.New,
