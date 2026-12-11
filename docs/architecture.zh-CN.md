@@ -1,0 +1,43 @@
+# GoAgent：统一 Agent Adapter SDK
+
+状态：分阶段实施。基准 GoIM c1f84ea1ad6fa154e1fa15030d812cadcce4180b、Saker 25761b70f0071345f5cc2b5532c9b690ab50ccf5。
+目标：公共 Go SDK 管理外部 Agent 接入、能力协商、会话和原生事件，不重写 agent loop。
+参考现有 GoIM interactive/runner 与 Saker Kernel，采用可选能力与显式宿主策略。
+
+## 边界
+
+- GoAgent 不依赖 GoIM/Saker/Hobby，不提供业务账户、IM 平台、持久化工作流、模型网关和远程服务。
+- Agent SDK（codex-sdk-go、claude-agent-sdk-go、qoder-agent-sdk-go、codebuddy-agent-sdk-go）拥有协议及原生类型；优先复用，缺口先在原生 SDK 修复。
+- interactive 持续双向会话：agent/session ID、Send、Events、权限/Goal/Steering 等可选接口。保留 CC-Connect 既有契约，不将独立执行器伪装成长连接。
+- runner 按 turn 创建/恢复原生会话，宿主提供规范工作目录、环境过滤、进程树监督与审批。仅在收到明确原生终态且完成所需清理后确认成功。未知结果不得自动重放。
+- driver 包提供原生 SDK 共享 transport/会话入口、事件消费、终态归一，并保留原生事件逃生口。Host Mode 由宿主注入 MCP/工具权限/沙箱策略；Native Mode 不改写 Agent 原生工具语义。未实现的能力不得声明。
+- Saker 保留 AgentKernel、HostToolExecute、审计、模型/消息/工作流类型。仅迁移通用能力校验和通用驱动；不将宿主安全策略移入 SDK。
+- GoIM 保留 IM Engine、各平台、消息 ID 到附件路径的安全映射、会话绑定、Goal 调度/通知、远程协议和设备鉴权。迁移 SDK 后维持现有 import path 的兼容别名。
+- 远程执行使用宿主已有 GoIM remote / Mero；GoAgent 不另建远程鉴权或调度系统。
+- GoPi/Saker 原生嵌入驱动由各自宿主提供，避免循环依赖。
+
+## 核心契约
+
+能力模式 native、host_bridged、fallback、unsupported。缺失/未知模式不满足要求，fallback 需明确允许；声明针对 driver profile，不是品牌。
+注册表显式注入，不隐式全局注册第三方驱动。允许独立的 turn executor 与 interactive session 驱动。
+每个会话绑定宿主授权主体、workspace、agent/runtime profile 与 provider session ID；不可自动换线程。原生会话恢复和历史重放是不同能力。
+事件保留原始来源与序列，EOF 不表示成功；取消请求与确认停止分开。失败/取消/超时/未知均不应被统计为成功。
+审批 nonce 每次生成，绑定原请求与执行上下文；不因 provider item ID 复用而自动放行。SDK 不负责用户鉴权或决定是否放行。
+能力不支持时拒绝；不把自定义工具桥接等同于对原生工具的全面强制控制。不得继承未授权 env、扩大 workspace、静默回退或下载 CLI。
+独立持久化与多次执行：宿主负责 journal/outbox/fencing/idempotency。GoAgent 不自动重试可能已经产生外部副作用的 turn。
+
+## 迁移阶段与验收门禁
+
+| 阶段 | 交付 | 门禁 |
+|---|---|---|
+| P0 | 创建私有仓库、设计、依赖图、确定原生 SDK 版本 | 两仓基准和行为契约记录 |
+| P1 | 抽取 GoIM runner、interactive 类型及 Saker 能力机制；Codex/Claude 共用 transport | GoAgent 单测、协议 fixture、race、vet；无宿主反向依赖 |
+| P2 | GoIM runner 兼容别名，interactive 契约/注册表统一 | goim 相关测试；goim remote 协议、审批、进程回收和 Goal 无回归 |
+| P3 | Saker 通用 capability、stream/terminal、Codex/Claude transport 接入 | Kernel 单测、host tool/MCP/permissions 回归；不改变 native loop |
+| P4 | GoIM 全量 interactive 驱动解耦 IM Engine，逐 provider 移动；Saker 外部 Kernel 共享驱动 | 每个 agent 的原生行为/Goal/Steering/附件/恢复测试通过；消除重复 transport 与 event mapper |
+| P5 | ACP/A2A、Pi、OpenCode、Qoder、CodeBuddy 等能力矩阵；GoPi、Hobby、Tally、Kao、SakerWork 接入 | 各宿主需求对照、真实 CLI、多平台及端到端测试 |
+| P6 | v1.0 生产验收和版本发布 | 所有声明能力有真实证据；长任务/断线/并发/审批/预算/资源隔离；不把 mock 当真实 provider 测试 |
+
+P1-P3 可独立发布和回滚；P4-P6 不应在缺失真实 CLI 验收时宣称完成。
+每个迁移 PR 单独验证和合并；禁止在宿主仍不兼容时删除旧驱动。私有 Go module 使用宿主既有授权配置 GOPRIVATE/Git 凭证，不提交 token 或本地 replace。
+重新公开需检查授权、上游许可、所有传递依赖可访问，重新执行干净构建。
