@@ -59,3 +59,7 @@ P1-P3 可独立发布和回滚；P4-P6 不应在缺失真实 CLI 验收时宣称
 - `transport/jsonl` 提供有界 JSON 对象帧、完整换行、取消与关闭；不将 EOF 解释为成功。
 - Saker 的 DSH/OpenCode ACP 和 Pi JSONL transport 可共享以上组件；其 native kernel 事件投影、Pi 会话锁、工具审批与 trace 保留在 Saker。
 - 新 transport 是独立实现，未将 Saker SKL-1.0 源码重新许可到 GoAgent。
+
+## 2026-12-12：真实 Agent 与 A2A 阶段
+
+新增 CodeBuddy 原生 SDK 交互驱动（默认权限策略）、Qoder 严格终态与生命周期修复，以及官方 A2A SDK 的授权客户端接入和任务状态契约。GoIM 适配层和 Saker A2A 结果映射分别迁移；保留宿主鉴权、权限与持久化边界。真实模型验收通过公共注册表执行，使用 vipas 实际 HOME 与 PATH；当前通过 Codex、Claude Code、CodeBuddy 的新建/恢复文本对话，其他实测阻塞详见 [release-readiness.md](release-readiness.md)。P5/P6 尚未完成，禁止提前发布 v1.0。
