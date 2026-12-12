@@ -76,8 +76,8 @@ or successful. The adapter does not own remote reconciliation, distributed
 tenant authentication, billing, sandboxing, or process supervision.
 Usage totals include checkpoint replay; reported_steps is coverage, not
 a billable-charge count. The native conversation ID is not an LLM-provider
-thread ID. Images, files and autonomous goals are explicitly unsupported
-by this text profile. External callbacks must honor context cancellation.
+thread ID. The v1.2 text profile originally rejected images, files and autonomous goals;
+v1.3 adds explicitly configured profiles described below. External callbacks must honor context cancellation.
 
 ## Hobby boundary
 
@@ -100,3 +100,56 @@ reconciliation, approval denial/reuse, steering, grant revocation, cancellation,
 and streaming terminal. The GoPI Store supports PostgreSQL; actual PostgreSQL
 and commercial model tests require explicitly configured authorized fixtures.
 Neither a local HTTP fixture nor an OS-native build certifies a model account.
+
+## Images, files and SDK-managed goals (v1.3)
+
+The native GoPI message accepts PNG/JPEG bytes when the host explicitly sets
+Model.ImageEnabled; text models reject image attachments before inference.
+The native provider adapter sends image parts, not an image filename or a
+placeholder. UTF-8 text, Markdown, CSV, JSON, XML and YAML attachments are
+passed as labelled document data with filename, media type and SHA-256.
+Other binary formats require a host-authorized deterministic FileExtractor.
+No implicit filesystem read or URL fetch occurs. Limits are eight attachments,
+20 MiB aggregate raw bytes, 24 million pixels per image and 256 KiB aggregate
+extracted text. Invalid or oversized data is rejected rather than truncated.
+
+The optional interactive.GoalController is enabled by MaxGoalRounds (1–16).
+StartGoal receives an explicit stable goal ID, objective, round budget and
+optional attachments. The adapter runs each round with native GoPI tasks,
+approval and steering. Each round has a stable input ID and stores the
+objective and round number in the native conversation. Continue and complete
+reports must be strict JSON. An invalid report fails; reaching the round
+budget without completion emits an error. Completion is a model report,
+not independent external verification. All goal events are autonomous.
+ResumeGoalSession attaches without starting work; ResumeGoal explicitly
+replays the last committed round and advances only if a continue report
+requires it. New ordinary input is refused while a goal has an unresolved
+round or pending continuation. Cancellation preserves unresolved effects
+for reconciliation. It does not claim a provider-native /goal capability.
+
+The existing RunTurn API remains for one finite turn, not autonomous goal
+streams. Hosts wanting autonomous execution must use GoalController and
+consume its events. Images/file payloads are part of the immutable turn
+input; changing them under a previously used message ID is rejected.
+
+Use the native multimodal/goal fixture tests and an explicit authorized
+commercial model fixture to verify real provider behavior. Binary document
+extraction, vision capability and model-account authorization depend on the
+selected host/model profile; they must be tested independently.
+
+### Real-model acceptance
+
+```sh
+GOAGENT_GOPI_LIVE=1 \
+GOAGENT_GOPI_LIVE_ENDPOINT=http://127.0.0.1:18689/v1 \
+GOAGENT_GOPI_LIVE_MODEL=qwen2.5-3b-instruct \
+go test ./driver/interactive/gopi -run '^TestLiveNativeGoPI$' -v -count=1
+```
+
+For a commercial endpoint use an operator-authorized dedicated private key
+file through GOAGENT_GOPI_LIVE_KEY_FILE; enable GOAGENT_GOPI_LIVE_VISION=1
+only for an explicitly authorized vision model. Never copy unrelated service
+or CLI credentials into this fixture. The test performs a random file
+identifier assertion, exact native replay, a vision assertion when enabled,
+and a bounded two-round goal. A text model never stands in for vision
+acceptance. Record real model identity and exact test result separately.

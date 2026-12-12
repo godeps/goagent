@@ -106,3 +106,13 @@ remain opt-in; no configured disposable endpoint/database was supplied for
 this run. CI remains manual-only and uses a repository-scoped GoPI read-only
 deploy key. See [native GoPI integration](native-gopi.md) for the ownership
 boundary, limitations and consumer setup.
+
+## v1.3 candidate
+
+Adds native PNG/JPEG input and explicit bounded file preparation, and an
+opt-in SDK-managed GoalController using stable GoPI conversation/task IDs.
+The previous text-only limitation is superseded for supported profiles.
+Non-text extraction still requires a trusted host decoder; goals are
+bounded and report model completion separately from verified effects.
+Real commercial model verification and downstream deployment must be
+recorded using their actual evidence.
