@@ -28,6 +28,8 @@ const (
 	PersistentSession    Capability = "persistent_session"
 	Steering             Capability = "steering"
 	Goal                 Capability = "goal"
+	ImageInput           Capability = "image_input"
+	FileInput            Capability = "file_input"
 )
 
 // Capabilities declares contracts for a specific driver/profile, not an entire vendor.
