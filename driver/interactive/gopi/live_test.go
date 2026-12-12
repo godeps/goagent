@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"net/url"
 	"os"
 	"strings"
@@ -28,6 +29,10 @@ func TestLiveNativeGoPI(t *testing.T) {
 		t.Fatal("valid explicitly authorized endpoint and model required")
 	}
 	key := ""
+	keyless := os.Getenv("GOAGENT_GOPI_LIVE_KEYLESS") == "1"
+	if keyless && (os.Getenv("GOAGENT_GOPI_LIVE_KEY_FILE") != "" || (u.Hostname() != "127.0.0.1" && u.Hostname() != "::1" && u.Hostname() != "localhost")) {
+		t.Fatal("explicit keyless fixture requires a loopback endpoint and no key file")
+	}
 	if path := os.Getenv("GOAGENT_GOPI_LIVE_KEY_FILE"); path != "" {
 		info, e := os.Lstat(path)
 		if e != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
@@ -41,13 +46,16 @@ func TestLiveNativeGoPI(t *testing.T) {
 		if key == "" {
 			t.Fatal("test key empty")
 		}
-	} else if u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost" || u.Hostname() == "::1" {
-		key = "local-test"
-	} else {
-		t.Fatal("commercial fixture requires a dedicated authorized key file")
+	} else if !keyless {
+		t.Fatal("explicit keyless loopback mode or an authorized key file required")
 	}
 	vision := os.Getenv("GOAGENT_GOPI_LIVE_VISION") == "1"
 	cfg := native.Config{Model: native.ModelConfig{Name: model, BaseURL: endpoint, APIKey: key, API: native.OpenAI, ImageEnabled: vision}, MaxSteps: 4, MaxTools: 4, Timeout: 90 * time.Second}
+	if raw := os.Getenv("GOAGENT_GOPI_LIVE_REQUEST_PARAMETERS"); raw != "" {
+		if err := json.Unmarshal([]byte(raw), &cfg.Model.RequestParameters); err != nil {
+			t.Fatal("invalid explicit model request parameters")
+		}
+	}
 	a := newAgent(t, Options{Config: cfg, Scope: "authorized-live-fixture", Binding: "explicit-model-and-test-grant", MaxGoalRounds: 3})
 	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
 	defer cancel()
@@ -60,6 +68,9 @@ func TestLiveNativeGoPI(t *testing.T) {
 	req := interactive.TurnRequest{MessageID: "file", Prompt: "Read the attached text file. Return only its identifier exactly as written, without quotes.", Files: []interactive.FileAttachment{{FileName: "identifier.txt", MimeType: "text/plain", Data: []byte(nonce)}}, RequiredCapabilities: []goagent.Capability{goagent.FileInput}}
 	r, e := interactive.RunTurn(ctx, a, req, nil, nil)
 	if e != nil || r.State != interactive.TurnCompleted || strings.TrimSpace(r.Terminal.Content) != nonce {
+		if keyless {
+			t.Logf("local fixture: state=%s error=%v text=%q", r.State, e, r.Terminal.Content)
+		}
 		t.Fatal("real native file inference failed")
 	}
 	req.SessionID = r.SessionID
@@ -97,6 +108,9 @@ func TestLiveNativeGoPI(t *testing.T) {
 			}
 			if ev.Done {
 				if ev.Type != interactive.EventResult || ev.Metadata["goal_round"] != 2 || strings.TrimSpace(ev.Content) != "42" {
+					if keyless {
+						t.Logf("local goal: event=%s error=%v content=%q round=%v", ev.Type, ev.Error, ev.Content, ev.Metadata["goal_round"])
+					}
 					t.Fatal("real goal did not satisfy two-round objective")
 				}
 				t.Log("two-round autonomous goal: PASS")

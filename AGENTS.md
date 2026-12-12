@@ -58,3 +58,15 @@ and terminal outcomes. For commercial-model tests use explicit authorized
 test fixtures, bounded requests and no raw credentials in output. Distinguish
 fixture tests, real model tests, native OS tests, host regression, release and
 deployment. Record remaining limitations and never claim unrun tests passed.
+
+
+### Local real-model acceptance
+
+Prefer the existing authorized Spar inference API for local real-model
+tests on test host. Discover its loaded model and supported modalities via
+/health and /v1/models; do not silently substitute the older Qwen2.5-3B
+service. Keep the fixture endpoint and model explicit. For Spar's documented
+keyless loopback mode, send no Authorization header; never send a placeholder
+bearer token or retry a rejected authenticated request anonymously.
+Use bounded synthetic inputs, deterministic sampling and explicit supported
+request parameters. Vision acceptance still requires a vision-capable model.

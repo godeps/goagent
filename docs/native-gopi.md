@@ -139,12 +139,30 @@ selected host/model profile; they must be tested independently.
 
 ### Real-model acceptance
 
+Prefer the authorized Spar API on test host. Check its actual loaded model and
+capabilities before running the fixture. On 2026-12-12 the local endpoint was
+"$MODEL_ENDPOINT" with "$MODEL_ID" and 8192 context tokens.
+
+The updated keyless fixture requires the GoPI keyless header fix
+([GoPI PR #17](https://github.com/godeps/gopi/pull/17)) to be published and
+pinned in GoAgent. An isolated local module override was used only for
+candidate validation; released GoAgent v1.3.0 still pins GoPI v1.0.0.
+
 ```sh
 GOAGENT_GOPI_LIVE=1 \
+GOAGENT_GOPI_LIVE_KEYLESS=1 \
 GOAGENT_GOPI_LIVE_ENDPOINT="$MODEL_ENDPOINT" \
-GOAGENT_GOPI_LIVE_MODEL=qwen2.5-3b-instruct \
+GOAGENT_GOPI_LIVE_MODEL="$MODEL_ID" \
+GOAGENT_GOPI_LIVE_REQUEST_PARAMETERS='{"temperature":0,"chat_template_kwargs":{"enable_thinking":false}}' \
 go test ./driver/interactive/gopi -run '^TestLiveNativeGoPI$' -v -count=1
 ```
+
+Candidate evidence: real Spar file identifier and native replay passed
+(4.075s); two-round goal passed; total package 12.581s. Spar reported local
+authentication and no image-input capability. Vision was deliberately not
+run. The released SDK's initial test with a dummy bearer token failed HTTP
+401; the candidate fixes keyless configuration, not Spar authentication.
+No Hobby configuration, credentials or deployment was changed.
 
 For a commercial endpoint use an operator-authorized dedicated private key
 file through GOAGENT_GOPI_LIVE_KEY_FILE; enable GOAGENT_GOPI_LIVE_VISION=1
