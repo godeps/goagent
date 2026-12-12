@@ -139,12 +139,25 @@ selected host/model profile; they must be tested independently.
 
 ### Real-model acceptance
 
+Use the existing authorized Spar endpoint for local real-model verification.
+Discover its current model ID, capabilities and authentication before testing.
+The old Hobby local model services have been retired; do not launch or
+reactivate an independent inference server. Follow the local inference policy
+in AGENTS.md.
+
 ```sh
 GOAGENT_GOPI_LIVE=1 \
-GOAGENT_GOPI_LIVE_ENDPOINT="$MODEL_ENDPOINT" \
-GOAGENT_GOPI_LIVE_MODEL=qwen2.5-3b-instruct \
+GOAGENT_GOPI_LIVE_ENDPOINT="$SPAR_BASE_URL" \
+GOAGENT_GOPI_LIVE_MODEL="$SPAR_MODEL_ID" \
+GOAGENT_GOPI_LIVE_KEY_FILE="$AUTHORIZED_MODEL_KEY_FILE" \
 go test ./driver/interactive/gopi -run '^TestLiveNativeGoPI$' -v -count=1
 ```
+
+The command above requires an authorized key and compatible endpoint. On
+releases that still send a placeholder bearer token for local endpoints,
+keyless Spar acceptance requires the pending keyless-client fix. Do not
+invent a credential, relax server authentication, or start a replacement
+model to bypass this limitation. Record the blocked acceptance explicitly.
 
 For a commercial endpoint use an operator-authorized dedicated private key
 file through GOAGENT_GOPI_LIVE_KEY_FILE; enable GOAGENT_GOPI_LIVE_VISION=1
