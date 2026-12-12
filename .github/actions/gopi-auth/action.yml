@@ -1,0 +1,31 @@
+name: Read private GoPI module
+description: Repository-scoped read-only SSH authentication on an ephemeral runner.
+inputs:
+  key:
+    required: true
+    description: Read-only GoPI deploy key.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GOPI_KEY: ${{ inputs.key }}
+      run: |
+        set -euo pipefail
+        if [ -z "$GOPI_KEY" ]; then
+          echo "GoPI read-only deploy key is not configured."
+          exit 1
+        fi
+        umask 077
+        temp="$RUNNER_TEMP"
+        if command -v cygpath >/dev/null 2>&1; then
+          temp=$(cygpath -u "$temp")
+        fi
+        key="$temp/gopi-ci-key"
+        hosts="$temp/gopi-ci-known-hosts"
+        printf '%s\n' "$GOPI_KEY" > "$key"
+        cp "$GITHUB_ACTION_PATH/known_hosts" "$hosts"
+        chmod 600 "$key"
+        git config --global url."ssh://git@github.com/godeps/gopi".insteadOf "https://github.com/godeps/gopi"
+        printf '%s\n' 'GOPRIVATE=github.com/godeps/gopi' >> "$GITHUB_ENV"
+        printf 'GIT_SSH_COMMAND=ssh -i "%s" -o IdentitiesOnly=yes -o UserKnownHostsFile="%s" -o StrictHostKeyChecking=yes -o BatchMode=yes\n' "$key" "$hosts" >> "$GITHUB_ENV"
