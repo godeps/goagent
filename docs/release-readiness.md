@@ -46,7 +46,7 @@ live acceptance evidence in this round.
   are separately tested against the staged SDK; release pins and merge status
   must be checked in their own repositories.
 
-## Remaining v1.0 gates
+## Remaining production-profile verification
 
 1. Restore or explicitly configure the authorized Pi provider, diagnose Agy
    session/new and Qoder deadlines, and run live acceptance on remaining
@@ -90,3 +90,19 @@ protocol helper packages. Provider-specific options and experimental
 integrations are version- and profile-dependent. GoIM and Saker migration
 verification is tracked separately from application-specific deployments;
 no claim of full downstream migration or production certification is made.
+
+
+## v1.2 native GoPI candidate
+
+Native GoPI v1.0.0 adds a sixteenth registry driver, distinct from external Pi
+RPC. Native shared runner/checkpoint types and GoPI's SQL conversation/task
+and receipt store are reused. Local full unit, race, vet and govulncheck
+passed. Native session fixtures verify SQLite reopen, same-ID replay without
+another model request, scope/binding rejection, approval denial/reuse,
+steering, grant revocation, cancellation and unknown-effect reconciliation.
+The text profile does not claim images, files, upstream provider-thread
+resume or autonomous goals. Actual commercial-model and PostgreSQL tests
+remain opt-in; no configured disposable endpoint/database was supplied for
+this run. CI remains manual-only and uses a repository-scoped GoPI read-only
+deploy key. See [native GoPI integration](native-gopi.md) for the ownership
+boundary, limitations and consumer setup.

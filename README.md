@@ -15,7 +15,8 @@ storage, scheduling and IM integration outside the SDK.
 | `driver/claude` | Shared Claude SDK message consumption and query entrypoint |
 | `driver/a2a` | Explicitly authorized native A2A task lifecycle and event streaming |
 | `transport/*` | Shared stdio, ACP and JSONL transports |
-| `driver/interactive/*` | Fifteen interactive agent drivers and explicit registry |
+| `driver/gopi` | In-process GoPI runner and native checkpoint/store contracts |
+| `driver/interactive/*` | Sixteen interactive agent drivers and explicit registry |
 
 Read [architecture and migration plan](docs/architecture.zh-CN.md) for scope,
 security, dependency direction, acceptance gates, and remaining migrations.
@@ -23,7 +24,7 @@ security, dependency direction, acceptance gates, and remaining migrations.
 ## Interactive drivers
 
 The explicit registry in `driver/interactive/all` contains ACP, Antigravity,
-Claude Code, CodeBuddy, Codex, Copilot, Cursor, Devin, Gemini, Kimi, OpenCode,
+Claude Code, CodeBuddy, Codex, Copilot, Cursor, Devin, Gemini, GoPI, Kimi, OpenCode,
 Pi, Qoder, Reasonix and tmux. The host supplies trusted constructor options,
 workspace authorization and provider configuration. Claude Code accepts an
 optional `host_system_prompt`; GoAgent does not inject GoIM instructions itself.
@@ -34,6 +35,12 @@ local JSON object with fields Name, WorkDir, CodexHome and Providers (the
 provider configuration contract). Never commit fixtures containing credentials.
 The Codex CLI-only probe uses `CC_CODEX_INTEGRATION_BIN` and a local HTTP fixture;
 it is not a commercial model acceptance test.
+
+The new `gopi` driver embeds GoPI v1.0.0 directly, and is distinct from the
+external `pi` RPC driver. Use [native GoPI integration](docs/native-gopi.md)
+for typed configuration, persistent sessions and checkpoint ownership.
+GoPI is private; consumers of this adapter and the all registry must have
+authorized read access to both GoAgent and GoPI.
 
 ## Finite turns and native sessions
 
@@ -70,7 +77,7 @@ reject missing runtime contracts. iFlow is no longer bundled.
 ## Install
 
 Go 1.27.5 or newer. This is a private module; configure your authorized
-GitHub credentials and `GOPRIVATE=github.com/godeps/goagent`.
+GitHub credentials and `GOPRIVATE=github.com/godeps/goagent,github.com/godeps/gopi`.
 The host chooses the working directory, environment, process-tree supervision,
 and approval callback. The SDK does not download or silently substitute agents.
 
