@@ -11,8 +11,10 @@ route approvals and validate native session ownership. Do not accept arbitrary
 untrusted driver options or apply these legacy CLI adapters as sandbox guarantees.
 
 Bundled drivers: ACP, Antigravity, Claude Code, CodeBuddy, Codex,
-Copilot, Cursor, Devin, Gemini, Kimi, OpenCode, Pi, Qoder, Reasonix, tmux.
+Copilot, Cursor, Devin, Gemini, GoPI, Kimi, OpenCode, Pi, Qoder, Reasonix, tmux.
 All formerly duplicated GoIM interactive driver implementations are in
 GoAgent. GoIM retains host-specific integration tests and policy. iFlow is
 removed, not silently mapped to another driver. For release evidence use
 all.Catalog and docs/release-readiness.md.
+
+GoPI is a native in-process adapter, separate from external Pi RPC; see [native integration](../../docs/native-gopi.md).

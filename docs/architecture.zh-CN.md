@@ -14,7 +14,7 @@
 - Saker 保留 AgentKernel、HostToolExecute、审计、模型/消息/工作流类型。仅迁移通用能力校验和通用驱动；不将宿主安全策略移入 SDK。
 - GoIM 保留 IM Engine、各平台、消息 ID 到附件路径的安全映射、会话绑定、Goal 调度/通知、远程协议和设备鉴权。迁移 SDK 后维持现有 import path 的兼容别名。
 - 远程执行使用宿主已有 GoIM remote / Mero；GoAgent 不另建远程鉴权或调度系统。
-- GoPi/Saker 原生嵌入驱动由各自宿主提供，避免循环依赖。
+- GoAgent 原生接入 GoPI v1.0.0；GoPI 不依赖 GoAgent。宿主保留自己的授权与业务事务，复用 SDK 执行接口。
 
 ## 核心契约
 
@@ -63,3 +63,7 @@ P1-P3 可独立发布和回滚；P4-P6 不应在缺失真实 CLI 验收时宣称
 ## 2026-12-12：真实 Agent 与 A2A 阶段
 
 新增 CodeBuddy 原生 SDK 交互驱动（默认权限策略）、Qoder 严格终态与生命周期修复，以及官方 A2A SDK 的授权客户端接入和任务状态契约。GoIM 适配层和 Saker A2A 结果映射分别迁移；保留宿主鉴权、权限与持久化边界。真实模型验收通过公共注册表执行，使用 授权测试环境；当前通过 Codex、Claude Code、CodeBuddy 的新建/恢复文本对话，其他实测阻塞详见 [release-readiness.md](release-readiness.md)。P5/P6 尚未完成，禁止提前发布 v1.0。
+
+## GoPI 原生接入
+
+GoAgent v1.2.0 提供第 16 个驱动 gopi；原有 pi RPC 驱动保留。共享执行与检查点类型由 driver/gopi 提供，交互会话复用 GoPI 原生会话、任务与回执存储。Hobby 使用共享执行入口并保留与业务事务关联的检查点实现。详见 [GoPI 接入与迁移](native-gopi.md)。
