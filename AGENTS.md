@@ -49,6 +49,19 @@ released code or commit credentials.
 - Fix generic provider/runtime defects upstream in GoPI or the owning SDK;
   publish immutable releases before upgrading dependents.
 
+## Local inference policy (MyServer)
+
+Reuse the existing Spar API for real local inference. Check its current model
+and capabilities before testing. Never provision, download models for, start,
+restart, or enable a separate local inference service, llama.cpp server,
+model sidecar, or socket-activated proxy without explicit user approval.
+Do not recreate or reactivate the retired Hobby model units or ports
+18689/18690. Do not modify or restart Spar or unrelated shared models.
+Use configured commercial providers when appropriate; in-process mock
+fixtures remain permitted. If Spar is unavailable, unsupported, or the
+client cannot use its configured authentication, record the blocker instead
+of launching a replacement server.
+
 ## Verification and release
 
 GitHub Actions is manual-only (workflow_dispatch). Before merge run full
