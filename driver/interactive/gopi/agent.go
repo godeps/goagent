@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/godeps/goagent"
@@ -28,7 +29,7 @@ import (
 const version = sdk.CheckpointProtocol + "/goagent-session-v1"
 
 var ErrResumeRequired = errors.New("gopi: unresolved turn; reconcile and explicitly recover its original message ID")
-var ErrNotSupported = errors.New("gopi: operation not supported")
+var ErrNotSupported = native.ErrAttachment
 
 // Options are trusted in-process dependencies, not a user-editable JSON map.
 // Scope identifies the tenant/workspace; Binding is an immutable non-secret
@@ -45,6 +46,10 @@ type Options struct {
 	ReconcileModel         native.ModelReconciler
 	Authorize              func(context.Context, string) error
 	RequireApproval        bool
+	// ExtractFile is an optional authorized decoder for non-text files.
+	ExtractFile native.FileExtractor
+	// MaxGoalRounds enables bounded autonomous goals (1..16). Zero disables.
+	MaxGoalRounds int
 }
 
 type Agent struct {
@@ -81,6 +86,9 @@ func NewAgent(o Options) (*Agent, error) {
 	}
 	if o.Catalog != nil && o.Execute == nil {
 		return nil, errors.New("tool catalog requires an authorized executor")
+	}
+	if o.MaxGoalRounds < 0 || o.MaxGoalRounds > 16 {
+		return nil, errors.New("invalid goal round limit")
 	}
 	if o.Config.Timeout < 0 || o.Config.Timeout > 23*time.Hour {
 		return nil, errors.New("invalid GoPI timeout")
@@ -177,6 +185,15 @@ func (a *Agent) StartSession(ctx context.Context, id string) (interactive.AgentS
 	}
 	life, cancel := context.WithCancel(ctx)
 	s := &session{agent: a, id: id, life: life, cancel: cancel, events: make(chan interactive.Event, 128)}
+	if !fresh {
+		_, status, e := s.goalSnapshot(ctx)
+		if e != nil {
+			cancel()
+			return nil, e
+		}
+		s.goalStatus = status
+	}
+
 	a.sessions[id] = s
 	a.known[id] = time.Now()
 	return s, nil
@@ -233,6 +250,8 @@ type session struct {
 	run          *native.Run
 	pending      *approval
 	closeOnce    sync.Once
+	goalRunning  atomic.Bool
+	goalStatus   string
 }
 type approval struct {
 	id     string
@@ -266,20 +285,37 @@ func (s *session) Capabilities() goagent.Capabilities {
 	if s.agent.opts.RequireApproval {
 		c[goagent.Approval] = goagent.CapabilityHostBridged
 	}
+	c[goagent.FileInput] = goagent.CapabilityHostBridged
+	if s.agent.opts.Config.Model.ImageEnabled {
+		c[goagent.ImageInput] = goagent.CapabilityNative
+	}
+	if s.agent.opts.MaxGoalRounds > 0 {
+		c[goagent.Goal] = goagent.CapabilityHostBridged
+	}
 	return c
 }
 
 func (s *session) Send(prompt, messageID string, images []interactive.ImageAttachment, files []interactive.FileAttachment) error {
-	// Text-only profile for now. Reject unsupported inputs, never discard them.
-	if len(images) != 0 || len(files) != 0 {
-		return ErrNotSupported
+	if strings.HasPrefix(messageID, goalPrefix) {
+		return errors.New("reserved goal message ID")
 	}
-	if strings.TrimSpace(prompt) == "" {
-		return errors.New("gopi prompt required")
+	msg, err := native.UserMessage(s.life, prompt, images, files, s.agent.opts.Config.Model.ImageEnabled, s.agent.opts.ExtractFile)
+	if err != nil {
+		return err
 	}
 	if messageID == "" {
 		messageID = uuid.NewString()
 	}
+	return s.start(func(ctx context.Context) interactive.Event {
+		// A partially completed autonomous goal must be explicitly resumed.
+		if _, err := s.pendingGoal(ctx); err != nil {
+			return interactive.Event{Type: interactive.EventError, Error: err, Done: true}
+		}
+		return s.turn(ctx, msg, messageID)
+	}, messageID, false)
+}
+
+func (s *session) start(f func(context.Context) interactive.Event, id string, goal bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed || s.life.Err() != nil {
@@ -290,12 +326,19 @@ func (s *session) Send(prompt, messageID string, images []interactive.ImageAttac
 	}
 	ctx, cancel := context.WithCancel(s.life)
 	s.busy, s.turnCancel = true, cancel
+	s.goalRunning.Store(goal)
+	if goal {
+		s.goalStatus = "active"
+	}
 	s.wg.Add(1)
-	go s.execute(ctx, cancel, prompt, messageID)
+	go s.execute(ctx, cancel, f, id)
 	return nil
 }
 func (s *session) emit(ctx context.Context, e interactive.Event) bool {
 	e.SessionID = s.id
+	if s.goalRunning.Load() {
+		e.Autonomous = true
+	}
 	select {
 	case s.events <- e:
 		return true
@@ -303,10 +346,10 @@ func (s *session) emit(ctx context.Context, e interactive.Event) bool {
 		return false
 	}
 }
-func (s *session) execute(ctx context.Context, cancel context.CancelFunc, prompt, id string) {
+func (s *session) execute(ctx context.Context, cancel context.CancelFunc, f func(context.Context) interactive.Event, id string) {
 	defer s.wg.Done()
 	defer cancel()
-	e := s.turn(ctx, prompt, id)
+	e := f(ctx)
 	if e.Metadata == nil {
 		e.Metadata = map[string]any{}
 	}
@@ -320,11 +363,12 @@ func (s *session) execute(ctx context.Context, cancel context.CancelFunc, prompt
 	s.run = nil
 	s.pending = nil
 	s.emit(s.life, e)
+	s.goalRunning.Store(false)
 	s.mu.Unlock()
 }
 
-func (s *session) turn(ctx context.Context, prompt, id string) interactive.Event {
-	result, err := s.runTurn(ctx, prompt, id)
+func (s *session) turn(ctx context.Context, msg native.Message, id string) interactive.Event {
+	result, err := s.runTurn(ctx, msg, id)
 	if err != nil {
 		return interactive.Event{Type: interactive.EventError, Error: err, Done: true}
 	}
@@ -337,7 +381,7 @@ func (s *session) turn(ctx context.Context, prompt, id string) interactive.Event
 		Metadata: map[string]any{"usage_reported_steps": u.ReportedSteps, "model_steps": result.ModelSteps, "tool_steps": result.ToolSteps, "usage_includes_replay": true}}
 }
 
-func (s *session) runTurn(ctx context.Context, prompt, id string) (native.Result, error) {
+func (s *session) runTurn(ctx context.Context, msg native.Message, id string) (native.Result, error) {
 	a := s.agent
 	var zero native.Result
 	if err := a.authorize(ctx, s.id); err != nil {
@@ -379,7 +423,7 @@ func (s *session) runTurn(ctx context.Context, prompt, id string) (native.Result
 			return zero, ErrResumeRequired
 		}
 	}
-	t, err := a.store.EnqueueConversation(ctx, s.id, id, native.Message{Role: native.RoleUser, Content: prompt})
+	t, err := a.store.EnqueueConversation(ctx, s.id, id, msg)
 	if err != nil {
 		return zero, err
 	}
