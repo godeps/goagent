@@ -230,9 +230,13 @@ type appServerSession struct {
 	goalVersion  uint64
 	retry        *appCapacityRetry
 
-	runtimeMu sync.RWMutex
-	usage     *core.UsageReport
-	context   *core.ContextUsage
+	runtimeMu           sync.RWMutex
+	usage               *core.UsageReport
+	context             *core.ContextUsage
+	reportedThreadModel string
+	// Latest scoped cumulative thread counters, distinct from per-call context usage.
+	telemetryTurn  string
+	telemetryTotal *codexTokenUsage
 }
 
 const (
@@ -544,8 +548,9 @@ func (s *appServerSession) applyThreadRuntimeState(workDir, model string, effort
 	if dir := strings.TrimSpace(workDir); dir != "" {
 		s.workDir = dir
 	}
-	if m := strings.TrimSpace(model); m != "" {
-		s.model = m
+	s.reportedThreadModel = strings.TrimSpace(model)
+	if s.reportedThreadModel != "" {
+		s.model = s.reportedThreadModel
 	}
 	s.effort = normalizeRuntimeReasoningEffort(stringValue(effort))
 }
@@ -1465,6 +1470,21 @@ func (s *appServerSession) handleNotification(method string, paramsRaw json.RawM
 		var notif appServerThreadTokenUsageNotification
 		if err := json.Unmarshal(paramsRaw, &notif); err == nil && s.acceptsTurnNotification(method, notif.ThreadID, notif.TurnID) {
 			s.storeContextUsage(mapAppServerTokenUsage(notif))
+			// Only a scoped notification on this actual active thread/turn can
+			// supply cumulative accounting. Context usage continues to use Last.
+			if notif.ThreadID != "" && notif.ThreadID == s.CurrentSessionID() &&
+				notif.TurnID != "" && s.acceptsTurnEvent(method, notif.ThreadID, notif.TurnID) {
+				total := notif.TokenUsage.Total
+				s.runtimeMu.Lock()
+				if total.TotalTokens >= 0 && total.InputTokens >= 0 && total.OutputTokens >= 0 &&
+					total.TotalTokens > 0 && total.TotalTokens == total.InputTokens+total.OutputTokens &&
+					(s.telemetryTurn != notif.TurnID || s.telemetryTotal == nil ||
+						(total.InputTokens >= s.telemetryTotal.InputTokens && total.OutputTokens >= s.telemetryTotal.OutputTokens)) {
+					s.telemetryTurn = notif.TurnID
+					s.telemetryTotal = &total
+				}
+				s.runtimeMu.Unlock()
+			}
 		}
 
 	case "error":
@@ -1938,6 +1958,23 @@ func (s *appServerSession) finishTurn(id string, err error) bool {
 	event.SessionID = s.CurrentSessionID()
 	event.Autonomous = auto
 	event.Done = true
+	// Explicit sources and scope let finite-turn hosts distinguish an observed
+	// thread model from a requested model and cumulative totals from per-turn usage.
+	s.runtimeMu.RLock()
+	if err == nil {
+		event.Metadata = map[string]any{"turn_id": s.currentTurn}
+		if s.reportedThreadModel != "" {
+			event.Metadata["thread_model"] = s.reportedThreadModel
+			event.Metadata["thread_model_source"] = "thread/start_or_resume"
+		}
+		if s.telemetryTotal != nil && s.telemetryTurn == s.currentTurn {
+			event.Metadata["thread_usage_source"] = "thread/tokenUsage/updated"
+			event.Metadata["thread_input_tokens"] = s.telemetryTotal.InputTokens
+			event.Metadata["thread_output_tokens"] = s.telemetryTotal.OutputTokens
+			event.Metadata["thread_total_tokens"] = s.telemetryTotal.TotalTokens
+		}
+	}
+	s.runtimeMu.RUnlock()
 	s.deliver(event)
 	s.retireTurnLocked()
 	return true
