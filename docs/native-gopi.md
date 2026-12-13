@@ -1,6 +1,6 @@
 # Native GoPI integration (v1.2)
 
-GoAgent integrates the released GoPI v1.0.0 Go SDK. The `gopi`
+GoAgent integrates the released GoPI v1.0.1 Go SDK. The `gopi`
 registry driver is distinct from the existing `pi` external RPC driver.
 It does not spawn the GoPI CLI or load its default home, skills, tools or
 credentials. No filesystem access or shell execution is granted implicitly.

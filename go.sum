@@ -14,8 +14,8 @@ github.com/godeps/codebuddy-agent-sdk-go v0.3.0 h1:R6zF7Jw3GEwB/oEftskHpzQaQDLKS
 github.com/godeps/codebuddy-agent-sdk-go v0.3.0/go.mod h1:iuc0IVazoxCXQ3daw+5qpeC9i7HTMb3LZY5MO1djcFw=
 github.com/godeps/codex-sdk-go v0.5.1-0.20261111040705-1924a3524a76 h1:6qYKSFDv0HfDwMU2V+0OB9Az1CjBUlQail4BKg3ewVE=
 github.com/godeps/codex-sdk-go v0.5.1-0.20261111040705-1924a3524a76/go.mod h1:DFuH5F6kOQv5wcidWWThzz31Kvl6qs2F1Qmz1dIGSJs=
-github.com/godeps/gopi v1.0.0 h1:Br1fmsKGxTvdnGh2Tx5fN38PQP0s6rHvKOYXLvwjFuQ=
-github.com/godeps/gopi v1.0.0/go.mod h1:x2h9xoiYAag7rniahGYQYavUe/eseiKBQKomYpAa828=
+github.com/godeps/gopi v1.0.1 h1:IykHWgagdNbYFFcQy6FSBYxLh/ErkwXAaNaerJgmlT0=
+github.com/godeps/gopi v1.0.1/go.mod h1:x2h9xoiYAag7rniahGYQYavUe/eseiKBQKomYpAa828=
 github.com/google/go-cmp v0.7.0 h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=
 github.com/google/go-cmp v0.7.0/go.mod h1:pXiqmnSA92OHEEa9HXL2W4E7lf9JzCmGVUdgjX3N/iU=
 github.com/google/pprof v0.0.0-20261016150608-1facf8f91b50 h1:PlNWJRxu5APSV0pWqfIsZ0qt9OOGHSWfZQ4zvx+WgWs=

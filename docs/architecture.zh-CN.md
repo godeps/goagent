@@ -14,7 +14,7 @@
 - Saker 保留 AgentKernel、HostToolExecute、审计、模型/消息/工作流类型。仅迁移通用能力校验和通用驱动；不将宿主安全策略移入 SDK。
 - GoIM 保留 IM Engine、各平台、消息 ID 到附件路径的安全映射、会话绑定、Goal 调度/通知、远程协议和设备鉴权。迁移 SDK 后维持现有 import path 的兼容别名。
 - 远程执行使用宿主已有 GoIM remote / Mero；GoAgent 不另建远程鉴权或调度系统。
-- GoAgent 原生接入 GoPI v1.0.0；GoPI 不依赖 GoAgent。宿主保留自己的授权与业务事务，复用 SDK 执行接口。
+- GoAgent 原生接入 GoPI v1.0.1；GoPI 不依赖 GoAgent。宿主保留自己的授权与业务事务，复用 SDK 执行接口。
 
 ## 核心契约
 

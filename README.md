@@ -36,7 +36,7 @@ provider configuration contract). Never commit fixtures containing credentials.
 The Codex CLI-only probe uses `CC_CODEX_INTEGRATION_BIN` and a local HTTP fixture;
 it is not a commercial model acceptance test.
 
-The new `gopi` driver embeds GoPI v1.0.0 directly, and is distinct from the
+The new `gopi` driver embeds GoPI v1.0.1 directly, and is distinct from the
 external `pi` RPC driver. Use [native GoPI integration](docs/native-gopi.md)
 for typed configuration, persistent sessions, checkpoint ownership, images/files and bounded autonomous goals.
 GoPI is private; consumers of this adapter and the all registry must have
