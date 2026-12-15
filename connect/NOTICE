@@ -1,0 +1,10 @@
+Lanner
+Copyright 2026 Saker AI contributors
+
+Community components are licensed under Apache License 2.0.
+Enterprise components are separately licensed; see LICENSING.md.
+Third-party attribution and license texts are in THIRD_PARTY_NOTICES.md.
+
+Adapted from saker-ai/lanner bd66325545fa4c96152c1d21047e7d43d88b1d37.
+The remoteconnect runtime, journal, reconciliation, process supervision and
+tests are repackaged with GoAgent, additional scope checks and live controls.

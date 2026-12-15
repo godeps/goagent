@@ -127,3 +127,5 @@ Shares are read-only by default and expire within 24 hours. Detaching a proxy
 never closes its local thread. runner.WithSteering accepts single-use input
 for the exact active native Codex turn. See remote/session_test.go for the
 embedding boundary. Registration and transport are optional host components.
+
+The optional [connect module](connect/README.md) provides outbound device registration, a reusable runtime and the goagent connect command for Kao.
