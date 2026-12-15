@@ -124,6 +124,7 @@ func (e *Executor) runCodex(ctx context.Context, req Request, emit Emitter, appr
 		return result, err
 	}
 	defer stream.Close()
+	defer serveSteering(ctx, turn)()
 	streamed := map[string]bool{}
 	for {
 		event, nextErr := stream.Next(ctx)

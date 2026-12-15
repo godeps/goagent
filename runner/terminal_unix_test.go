@@ -125,3 +125,25 @@ func TestCodexCompletedTurnShutdown(t *testing.T) {
 		})
 	}
 }
+
+type inputFixture struct{ applied bool }
+
+func (*inputFixture) Next(_ context.Context, turn string) (string, string, error) {
+	if turn != "turn-fixture" {
+		return "", "", errors.New("wrong turn")
+	}
+	return "stable", "clarification", nil
+}
+func (i *inputFixture) Report(_ context.Context, turn, id string, e error) {
+	i.applied = e == nil && turn == "turn-fixture" && id == "stable"
+}
+func TestSteerWithExactTurn(t *testing.T) {
+	device, req := fixture(t, "codex", "steer")
+	input := &inputFixture{}
+	ctx, cancel := context.WithTimeout(t.Context(), 6*time.Second)
+	defer cancel()
+	r, e := device.Run(WithSteering(ctx, input), req, func(Event) error { return nil }, func(context.Context, ApprovalRequest) (bool, error) { return false, nil })
+	if e != nil || !input.applied || r.State != Completed {
+		t.Fatalf("%v %v %v", e, input, r)
+	}
+}

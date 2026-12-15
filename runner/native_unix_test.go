@@ -80,11 +80,17 @@ func TestNativeAgentPeer(t *testing.T) {
 					finish("tools done")
 				} else if mode == "approval" || mode == "approval-twice" {
 					write(map[string]any{"id": "approval-fixture", "method": "item/commandExecution/requestApproval", "params": map[string]any{"threadId": "native-fixture", "turnId": "turn-fixture", "itemId": "tool-fixture", "command": "pwd"}})
-				} else if mode == "cancel" {
+				} else if mode == "cancel" || mode == "steer" {
 					write(map[string]any{"method": "item/agentMessage/delta", "params": map[string]any{"threadId": "native-fixture", "turnId": "turn-fixture", "itemId": "message-fixture", "delta": "waiting"}})
 				} else {
 					finish("hello")
 				}
+			case "turn/steer":
+				if mode != "steer" || params["expectedTurnId"] != "turn-fixture" || params["threadId"] != "native-fixture" {
+					os.Exit(9)
+				}
+				write(map[string]any{"id": m["id"], "result": map[string]any{"turnId": "turn-fixture"}})
+				finish("steered")
 			case "turn/interrupt":
 				write(map[string]any{"id": m["id"], "result": map[string]any{}})
 			default:

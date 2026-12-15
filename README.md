@@ -118,3 +118,12 @@ The protocol dependency audit is recorded in
 versions, generated schema versions and negotiated wire protocol versions
 are distinct. The vendor-specific ACP compatibility adapters still retain
 their extension handling.
+
+## Remote sessions
+
+Use remote.ShareSession with an explicitly authorized Link and a host-filtered
+stream of public events. The owner keeps reading the original Events channel.
+Shares are read-only by default and expire within 24 hours. Detaching a proxy
+never closes its local thread. runner.WithSteering accepts single-use input
+for the exact active native Codex turn. See remote/session_test.go for the
+embedding boundary. Registration and transport are optional host components.
