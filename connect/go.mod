@@ -3,7 +3,7 @@ module github.com/godeps/goagent/connect
 go 1.27.5
 
 require (
-	github.com/godeps/goagent v1.3.3-0.20261215052956-afb0d67bbc94
+	github.com/godeps/goagent v1.4.0
 	github.com/godeps/goim v0.1.18
 )
 

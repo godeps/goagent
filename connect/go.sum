@@ -4,8 +4,8 @@ github.com/godeps/claude-agent-sdk-go v0.3.8-0.20261110165047-2ec71aa46674 h1:QJ
 github.com/godeps/claude-agent-sdk-go v0.3.8-0.20261110165047-2ec71aa46674/go.mod h1:Q51yl/11FHVfhlFpts5Dzx0AImQjqLBH1J0Wfk+LbMY=
 github.com/godeps/codex-sdk-go v0.5.1-0.20261111040705-1924a3524a76 h1:6qYKSFDv0HfDwMU2V+0OB9Az1CjBUlQail4BKg3ewVE=
 github.com/godeps/codex-sdk-go v0.5.1-0.20261111040705-1924a3524a76/go.mod h1:DFuH5F6kOQv5wcidWWThzz31Kvl6qs2F1Qmz1dIGSJs=
-github.com/godeps/goagent v1.3.3-0.20261215052956-afb0d67bbc94 h1:tn3EurKrnw2UUMWUElZ/IHkqLIDYJ2aKPIqKAflX2U4=
-github.com/godeps/goagent v1.3.3-0.20261215052956-afb0d67bbc94/go.mod h1:xlbTUljQV4LPOJ4/x4j/1Pm3dUCUBjj6zSsECVzH5wo=
+github.com/godeps/goagent v1.4.0 h1:nE/ySmX/uPTxz+x6eYpgVVvM3KOyhSe2TXxn5kdV9IE=
+github.com/godeps/goagent v1.4.0/go.mod h1:xlbTUljQV4LPOJ4/x4j/1Pm3dUCUBjj6zSsECVzH5wo=
 github.com/godeps/goim v0.1.18 h1:8g9L7ZjhcNRpVcfhFNI+qEQ5J5sw5Oco/YVbMXmgLAM=
 github.com/godeps/goim v0.1.18/go.mod h1:0uWx1lxENiRwpQuORgbMergZjK2JrBbe2pmoN+HsM24=
 github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
