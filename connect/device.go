@@ -92,17 +92,20 @@ func nativeExecutor(agents []string) (*runner.Executor, error) {
 	}
 	e := &runner.Executor{}
 	for _, agent := range agents {
-		if agent != "codex" && agent != "claude" {
+		if agent != "codex" && agent != "claude" && agent != "codebuddy" {
 			return nil, errors.New("unsupported native driver")
 		}
 		path, err := exec.LookPath(agent)
 		if err != nil {
 			return nil, fmt.Errorf("configured local CLI is unavailable: %s", agent)
 		}
-		if agent == "codex" {
+		switch agent {
+		case "codex":
 			e.CodexPath = path
-		} else {
+		case "claude":
 			e.ClaudePath = path
+		case "codebuddy":
+			e.CodeBuddyPath = path
 		}
 	}
 	return e, nil

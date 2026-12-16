@@ -14,6 +14,10 @@ func (e *Executor) Capabilities(agent string) goagent.Capabilities {
 		if e.ClaudePath == "" {
 			return nil
 		}
+	case "codebuddy":
+		if e.CodeBuddyPath == "" {
+			return nil
+		}
 	default:
 		return nil
 	}

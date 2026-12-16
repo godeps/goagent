@@ -8,7 +8,7 @@ require (
 	github.com/coder/acp-go-sdk v0.20.1-0.20261124145003-35272678141a
 	github.com/creack/pty v1.1.24
 	github.com/godeps/claude-agent-sdk-go v0.3.8-0.20261110165047-2ec71aa46674
-	github.com/godeps/codebuddy-agent-sdk-go v0.3.0
+	github.com/godeps/codebuddy-agent-sdk-go v0.3.1
 	github.com/godeps/codex-sdk-go v0.5.1-0.20261111040705-1924a3524a76
 	github.com/godeps/gopi v1.0.1
 	github.com/google/uuid v1.6.0

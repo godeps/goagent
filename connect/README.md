@@ -17,7 +17,7 @@ CGO_ENABLED=0 go build -o goagent ./cmd/goagent
 ```
 
 Install the selected native programs and log in on the device first. The
-default driver is Codex. Select `--agents codex,claude` to register both.
+default driver is Codex. Select `--agents codebuddy` for CodeBuddy, or a comma-separated list such as `--agents codex,claude,codebuddy`. CodeBuddy supports supervised finite turns, native session resume, tool approvals, cancellation and Kao file exchange. Steering and live sharing remain Codex-only.
 Create a pairing in the Kao project Agents page and type the code at the
 terminal prompt. Pairing creates one persistent identity for this service and
 account. The operator then grants the project an explicit agent and workspace.

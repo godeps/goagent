@@ -74,6 +74,11 @@ if err != nil || result.State != interactive.TurnCompleted {
 It is not a dynamic account-readiness check. Use `RequireCapabilities` to
 reject missing runtime contracts. iFlow is no longer bundled.
 
+The supervised finite-task `runner` and [GoAgent Connect](connect/README.md)
+can run native Codex, Claude Code and CodeBuddy tasks. CodeBuddy supports
+streaming, session resumption, approval and cancellation with explicit terminal
+results; live steering and session sharing are not advertised.
+
 ## Install
 
 Go 1.27.5 or newer is required.

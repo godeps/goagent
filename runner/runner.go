@@ -46,7 +46,7 @@ type Result struct {
 }
 
 // Executor never downloads a runtime.
-type Executor struct{ CodexPath, ClaudePath string }
+type Executor struct{ CodexPath, ClaudePath, CodeBuddyPath string }
 
 func (e *Executor) Run(ctx context.Context, req Request, emit Emitter, approve Approver) (Result, error) {
 	if req.CommandHook == nil || req.StopProcess == nil || req.Env == nil || req.CWD == "" || req.Prompt == "" || emit == nil || approve == nil {
@@ -66,6 +66,11 @@ func (e *Executor) Run(ctx context.Context, req Request, emit Emitter, approve A
 			return Result{State: Failed}, errors.New("claude CLI not configured")
 		}
 		return e.runClaude(ctx, req, emit, approve)
+	case "codebuddy":
+		if e.CodeBuddyPath == "" {
+			return Result{State: Failed}, errors.New("codebuddy CLI not configured")
+		}
+		return e.runCodeBuddy(ctx, req, emit, approve)
 	default:
 		return Result{State: Failed}, errors.New("unsupported local agent")
 	}

@@ -11,7 +11,7 @@ import (
 )
 
 func TestNativeEOFMustNotReportSuccess(t *testing.T) {
-	for _, agent := range []string{"codex", "claude"} {
+	for _, agent := range []string{"codex", "claude", "codebuddy"} {
 		t.Run(agent, func(t *testing.T) {
 			executor, request := fixture(t, agent, "eof")
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -24,7 +24,7 @@ func TestNativeEOFMustNotReportSuccess(t *testing.T) {
 	}
 }
 func TestNativeAllowIsOneExactRequest(t *testing.T) {
-	for _, agent := range []string{"codex", "claude"} {
+	for _, agent := range []string{"codex", "claude", "codebuddy"} {
 		t.Run(agent, func(t *testing.T) {
 			executor, request := fixture(t, agent, "approval")
 			calls := 0
@@ -45,7 +45,7 @@ func TestNativeAllowIsOneExactRequest(t *testing.T) {
 }
 
 func TestRepeatedNativeItemRequiresFreshApproval(t *testing.T) {
-	for _, agent := range []string{"codex", "claude"} {
+	for _, agent := range []string{"codex", "claude", "codebuddy"} {
 		t.Run(agent, func(t *testing.T) {
 			executor, request := fixture(t, agent, "approval-twice")
 			ids := []string{}
@@ -68,7 +68,7 @@ func TestRepeatedNativeItemRequiresFreshApproval(t *testing.T) {
 	}
 }
 func TestStopFailureDoesNotBecomeCancelled(t *testing.T) {
-	for _, agent := range []string{"codex", "claude"} {
+	for _, agent := range []string{"codex", "claude", "codebuddy"} {
 		t.Run(agent, func(t *testing.T) {
 			executor, request := fixture(t, agent, "cancel")
 			original := request.StopProcess

@@ -215,8 +215,8 @@ func (s *Store) Configure(code, name string, agents []string, workspaces map[str
 	var declarations []remote.Agent
 	seen := map[string]bool{}
 	for _, a := range agents {
-		if (a != "codex" && a != "claude") || seen[a] {
-			return errors.New("agents must be unique codex or claude")
+		if (a != "codex" && a != "claude" && a != "codebuddy") || seen[a] {
+			return errors.New("agents must be unique codex, claude or codebuddy")
 		}
 		seen[a] = true
 		caps := []string{"stream", "resume", "approval", "cancel", "kao-files-v1"}

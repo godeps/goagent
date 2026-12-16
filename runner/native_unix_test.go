@@ -24,6 +24,13 @@ func TestNativeAgentPeer(t *testing.T) {
 		return
 	}
 	mode := os.Getenv("RUNNER_TEST_MODE")
+	if agent == "codebuddy" {
+		for i, arg := range os.Args {
+			if arg == "--resume" && (i+1 >= len(os.Args) || os.Args[i+1] != "native-fixture") {
+				os.Exit(5)
+			}
+		}
+	}
 	enc := json.NewEncoder(os.Stdout)
 	write := func(v any) {
 		if enc.Encode(v) != nil {
@@ -48,7 +55,12 @@ func TestNativeAgentPeer(t *testing.T) {
 				os.Exit(0)
 			}
 			write(map[string]any{"type": "assistant", "message": map[string]any{"role": "assistant", "content": []any{map[string]any{"type": "text", "text": text}}}})
-			write(map[string]any{"type": "result", "subtype": "success", "session_id": "native-fixture", "is_error": mode == "fail", "num_turns": 1})
+			write(map[string]any{"type": "result", "subtype": "success", "session_id": func() string {
+				if mode == "mismatch" {
+					return "foreign-fixture"
+				}
+				return "native-fixture"
+			}(), "is_error": mode == "fail", "num_turns": 1})
 		}
 	}
 	approvalResponses := 0
@@ -116,6 +128,9 @@ func TestNativeAgentPeer(t *testing.T) {
 				if request["subtype"] == "interrupt" {
 					continue
 				}
+				if request["subtype"] == "end_session" {
+					os.Exit(0)
+				}
 			case "user":
 				if mode == "approval" || mode == "approval-twice" {
 					write(map[string]any{"type": "control_request", "request_id": "approval-fixture", "request": map[string]any{"subtype": "can_use_tool", "tool_name": "Bash", "tool_use_id": "tool-fixture", "input": map[string]any{"command": "pwd"}}})
@@ -163,7 +178,7 @@ func fixture(t *testing.T, agent, mode string) (*Executor, Request) {
 	if err = os.WriteFile(script, []byte("#!/bin/sh\nexec '"+escaped+"' -test.run=TestNativeAgentPeer -- \"$@\"\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	req := Request{Agent: agent, Prompt: "fixture prompt", CWD: dir, Env: map[string]string{"PATH": os.Getenv("PATH"), "RUNNER_TEST_AGENT": agent, "RUNNER_TEST_MODE": mode}, CommandHook: func(cmd *exec.Cmd) error {
+	req := Request{Agent: agent, Prompt: "fixture prompt", CWD: dir, Env: map[string]string{"PATH": os.Getenv("PATH"), "RUNNER_TEST_AGENT": agent, "RUNNER_TEST_MODE": mode, "CODEBUDDY_API_KEY": "fixture-key"}, CommandHook: func(cmd *exec.Cmd) error {
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 		cmd.Cancel = func() error {
 			if cmd.Process == nil {
@@ -180,10 +195,10 @@ func fixture(t *testing.T, agent, mode string) (*Executor, Request) {
 		}
 		return err
 	}
-	return &Executor{CodexPath: script, ClaudePath: script}, req
+	return &Executor{CodexPath: script, ClaudePath: script, CodeBuddyPath: script}, req
 }
 func TestNativeStreamsResumeAndTerminalResults(t *testing.T) {
-	for _, agent := range []string{"codex", "claude"} {
+	for _, agent := range []string{"codex", "claude", "codebuddy"} {
 		t.Run(agent, func(t *testing.T) {
 			e, req := fixture(t, agent, "normal")
 			for turn := 0; turn < 2; turn++ {
@@ -205,7 +220,7 @@ func TestNativeStreamsResumeAndTerminalResults(t *testing.T) {
 	}
 }
 func TestNativeApprovalAndCancellation(t *testing.T) {
-	for _, agent := range []string{"codex", "claude"} {
+	for _, agent := range []string{"codex", "claude", "codebuddy"} {
 		t.Run(agent+"-deny", func(t *testing.T) {
 			e, req := fixture(t, agent, "approval")
 			count := 0
@@ -245,7 +260,7 @@ func TestNativeApprovalAndCancellation(t *testing.T) {
 	}
 }
 func TestNativeFailureIsNotSuccess(t *testing.T) {
-	for _, agent := range []string{"codex", "claude"} {
+	for _, agent := range []string{"codex", "claude", "codebuddy"} {
 		t.Run(agent, func(t *testing.T) {
 			e, req := fixture(t, agent, "fail")
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -275,5 +290,16 @@ func TestNativeCamelCaseToolLifecycle(t *testing.T) {
 	want := "tool:command_execution,tool_result:command_execution,tool:file_change,tool_result:file_change,tool:mcp_tool_call,tool_result:mcp_tool_call"
 	if err != nil || result.State != Completed || strings.Join(got, ",") != want {
 		t.Fatalf("result=%+v events=%v err=%v", result, got, err)
+	}
+}
+
+func TestCodeBuddyMismatchedNativeSession(t *testing.T) {
+	e, req := fixture(t, "codebuddy", "mismatch")
+	req.SessionID = "native-fixture"
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	r, err := e.Run(ctx, req, func(Event) error { return nil }, func(context.Context, ApprovalRequest) (bool, error) { return false, nil })
+	if err == nil || r.State != Unknown || r.SessionID != "native-fixture" || !r.Stopped {
+		t.Fatalf("mismatched native succeeded: %+v %v", r, err)
 	}
 }

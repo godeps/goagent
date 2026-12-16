@@ -12,6 +12,8 @@ github.com/godeps/claude-agent-sdk-go v0.3.8-0.20261110165047-2ec71aa46674 h1:QJ
 github.com/godeps/claude-agent-sdk-go v0.3.8-0.20261110165047-2ec71aa46674/go.mod h1:Q51yl/11FHVfhlFpts5Dzx0AImQjqLBH1J0Wfk+LbMY=
 github.com/godeps/codebuddy-agent-sdk-go v0.3.0 h1:R6zF7Jw3GEwB/oEftskHpzQaQDLKSDVeY3FGX+rx0uY=
 github.com/godeps/codebuddy-agent-sdk-go v0.3.0/go.mod h1:iuc0IVazoxCXQ3daw+5qpeC9i7HTMb3LZY5MO1djcFw=
+github.com/godeps/codebuddy-agent-sdk-go v0.3.1 h1:c7AHotepuV8iaNgVCs0jaEVXQWMV3VyDkzN4aEVyr9c=
+github.com/godeps/codebuddy-agent-sdk-go v0.3.1/go.mod h1:iuc0IVazoxCXQ3daw+5qpeC9i7HTMb3LZY5MO1djcFw=
 github.com/godeps/codex-sdk-go v0.5.1-0.20261111040705-1924a3524a76 h1:6qYKSFDv0HfDwMU2V+0OB9Az1CjBUlQail4BKg3ewVE=
 github.com/godeps/codex-sdk-go v0.5.1-0.20261111040705-1924a3524a76/go.mod h1:DFuH5F6kOQv5wcidWWThzz31Kvl6qs2F1Qmz1dIGSJs=
 github.com/godeps/gopi v1.0.1 h1:IykHWgagdNbYFFcQy6FSBYxLh/ErkwXAaNaerJgmlT0=

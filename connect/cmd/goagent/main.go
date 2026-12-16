@@ -46,7 +46,7 @@ func connectUsage(out io.Writer) {
   --data-dir DIR     private connection storage (profiles isolated by service/account)
 register:
   --name NAME        local device alias
-  --agents LIST      codex,claude (only explicitly selected installed CLIs)
+  --agents LIST      codex,claude,codebuddy (only explicitly selected installed CLIs)
   --workspace alias=/absolute/path  repeatable local execution grants
   --consent          authorize remote prompts, output and native tool approvals
   pairing code is read from stdin; retry preserves the original enrollment
