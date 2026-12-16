@@ -1,15 +1,19 @@
-name: Read private GoPI module
+name: Read private GoAgent dependency modules
 description: Repository-scoped read-only SSH authentication on an ephemeral runner.
 inputs:
   key:
     required: true
     description: Read-only GoPI deploy key.
+  goim-key:
+    required: false
+    description: Optional separate read-only GoIM deploy key for Connect CI.
 runs:
   using: composite
   steps:
     - shell: bash
       env:
         GOPI_KEY: ${{ inputs.key }}
+        GOIM_KEY: ${{ inputs.goim-key }}
       run: |
         set -euo pipefail
         if [ -z "$GOPI_KEY" ]; then
@@ -26,6 +30,37 @@ runs:
         printf '%s\n' "$GOPI_KEY" > "$key"
         cp "$GITHUB_ACTION_PATH/known_hosts" "$hosts"
         chmod 600 "$key"
-        git config --global url."ssh://git@github.com/godeps/gopi".insteadOf "https://github.com/godeps/gopi"
-        printf '%s\n' 'GOPRIVATE=github.com/godeps/gopi' >> "$GITHUB_ENV"
-        printf 'GIT_SSH_COMMAND=ssh -i "%s" -o IdentitiesOnly=yes -o UserKnownHostsFile="%s" -o StrictHostKeyChecking=yes -o BatchMode=yes\n' "$key" "$hosts" >> "$GITHUB_ENV"
+        if [ -z "$GOIM_KEY" ]; then
+          git config --global url."ssh://git@github.com/godeps/gopi".insteadOf "https://github.com/godeps/gopi"
+          printf '%s\n' 'GOPRIVATE=github.com/godeps/gopi' >> "$GITHUB_ENV"
+          printf 'GIT_SSH_COMMAND=ssh -i "%s" -o IdentitiesOnly=yes -o UserKnownHostsFile="%s" -o StrictHostKeyChecking=yes -o BatchMode=yes\n' "$key" "$hosts" >> "$GITHUB_ENV"
+          exit 0
+        fi
+        goim_key="$temp/goim-ci-key"
+        config="$temp/dependency-ci-ssh-config"
+        printf '%s\n' "$GOIM_KEY" > "$goim_key"
+        chmod 600 "$goim_key"
+        cat > "$config" <<SSH
+        Host github-gopi-ci
+          HostName github.com
+          HostKeyAlias github.com
+          User git
+          IdentityFile "$key"
+          IdentitiesOnly yes
+          UserKnownHostsFile "$hosts"
+          StrictHostKeyChecking yes
+          BatchMode yes
+        Host github-goim-ci
+          HostName github.com
+          HostKeyAlias github.com
+          User git
+          IdentityFile "$goim_key"
+          IdentitiesOnly yes
+          UserKnownHostsFile "$hosts"
+          StrictHostKeyChecking yes
+          BatchMode yes
+        SSH
+        git config --global url."ssh://git@github-gopi-ci/godeps/gopi".insteadOf "https://github.com/godeps/gopi"
+        git config --global url."ssh://git@github-goim-ci/godeps/goim".insteadOf "https://github.com/godeps/goim"
+        printf '%s\n' 'GOPRIVATE=github.com/godeps/gopi,github.com/godeps/goim' >> "$GITHUB_ENV"
+        printf 'GIT_SSH_COMMAND=ssh -F "%s"\n' "$config" >> "$GITHUB_ENV"

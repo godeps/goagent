@@ -53,6 +53,7 @@ jobs:
       - uses: ./.github/actions/gopi-auth
         with:
           key: ${{ secrets.GOPI_CI_DEPLOY_KEY }}
+          goim-key: ${{ secrets.GOIM_CI_DEPLOY_KEY }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
