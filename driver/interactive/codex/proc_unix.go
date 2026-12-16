@@ -44,3 +44,7 @@ func killStuckCompletedCmd(cmd *exec.Cmd) error {
 func lockGoalFile(f *os.File) error {
 	return syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
 }
+
+// The app server needs the same isolated process group as exec mode on Unix.
+// Windows uses its dedicated hidden-console setup without a new group.
+func prepareAppServerCmd(cmd *exec.Cmd) { prepareCmdForKill(cmd) }

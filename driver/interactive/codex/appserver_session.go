@@ -361,7 +361,7 @@ func (s *appServerSession) connect() error {
 	}
 	args = append(append([]string(nil), s.cliExtraArgs...), args...)
 	cmd := exec.CommandContext(s.ctx, bin, args...)
-	prepareCmdForKill(cmd)
+	prepareAppServerCmd(cmd)
 	cmd.Cancel = func() error { return forceKillCmd(cmd) }
 	cmd.Dir = s.workDir
 	env := append([]string(nil), s.extraEnv...)
