@@ -8,8 +8,8 @@ github.com/godeps/codebuddy-agent-sdk-go v0.3.1 h1:c7AHotepuV8iaNgVCs0jaEVXQWMV3
 github.com/godeps/codebuddy-agent-sdk-go v0.3.1/go.mod h1:iuc0IVazoxCXQ3daw+5qpeC9i7HTMb3LZY5MO1djcFw=
 github.com/godeps/codex-sdk-go v0.5.1-0.20261111040705-1924a3524a76 h1:6qYKSFDv0HfDwMU2V+0OB9Az1CjBUlQail4BKg3ewVE=
 github.com/godeps/codex-sdk-go v0.5.1-0.20261111040705-1924a3524a76/go.mod h1:DFuH5F6kOQv5wcidWWThzz31Kvl6qs2F1Qmz1dIGSJs=
-github.com/godeps/goagent v1.5.0 h1:pW0yHi9Fe4gVQH1ofKuyNhKKQR+YeVyfoGMmw1R4C+8=
-github.com/godeps/goagent v1.5.0/go.mod h1:/Ve+vDxmqVpl8xBt0EZYxrKnDDfZt43Bux1ATGb3YEU=
+github.com/godeps/goagent v1.5.1 h1:mdWCJMNcYpAzkO8UHSLpERFygoUrp5/uRJ/wrYaKVk0=
+github.com/godeps/goagent v1.5.1/go.mod h1:/Ve+vDxmqVpl8xBt0EZYxrKnDDfZt43Bux1ATGb3YEU=
 github.com/godeps/goim v0.1.18 h1:8g9L7ZjhcNRpVcfhFNI+qEQ5J5sw5Oco/YVbMXmgLAM=
 github.com/godeps/goim v0.1.18/go.mod h1:0uWx1lxENiRwpQuORgbMergZjK2JrBbe2pmoN+HsM24=
 github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
