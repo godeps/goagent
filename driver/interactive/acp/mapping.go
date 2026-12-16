@@ -362,36 +362,22 @@ type permissionOption struct {
 }
 
 func pickPermissionOptionID(allow bool, options []permissionOption) string {
-	if len(options) == 0 {
-		return ""
-	}
+	kind := "reject_once"
 	if allow {
-		for _, o := range options {
-			if strings.Contains(strings.ToLower(o.Kind), "allow") {
-				return o.OptionID
-			}
-		}
-		for _, o := range options {
-			if strings.Contains(strings.ToLower(o.Name), "allow") {
-				return o.OptionID
-			}
-		}
-		return options[0].OptionID
+		kind = "allow_once"
 	}
 	for _, o := range options {
-		if strings.Contains(strings.ToLower(o.Kind), "reject") || strings.Contains(strings.ToLower(o.Kind), "deny") {
+		if o.Kind == kind && o.OptionID != "" {
 			return o.OptionID
 		}
 	}
-	for _, o := range options {
-		if strings.Contains(strings.ToLower(o.Name), "reject") || strings.Contains(strings.ToLower(o.Name), "deny") {
-			return o.OptionID
-		}
-	}
-	return options[len(options)-1].OptionID
+	return ""
 }
 
 func buildPermissionResult(allow bool, optionID string) map[string]any {
+	if optionID == "" {
+		return map[string]any{"outcome": map[string]any{"outcome": "cancelled"}}
+	}
 	if !allow {
 		if optionID == "" {
 			return map[string]any{

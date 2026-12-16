@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"log/slog"
 	"time"
 
 	native "github.com/coder/acp-go-sdk"
@@ -49,13 +51,14 @@ func Dial(ctx context.Context, opts Options) (*Client, error) {
 		return nil, fmt.Errorf("start ACP subprocess: %w", err)
 	}
 	conn := native.NewClientSideConnection(opts.Handler, p.Input, p.Output)
+	conn.SetLogger(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	timeout := opts.HandshakeTimeout
 	if timeout <= 0 {
 		timeout = 10 * time.Second
 	}
 	hello, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	result, err := conn.Initialize(hello, native.InitializeRequest{ProtocolVersion: ProtocolVersion, ClientCapabilities: opts.Capabilities})
+	result, err := conn.Initialize(hello, native.InitializeRequest{ProtocolVersion: ProtocolVersion, ClientCapabilities: opts.Capabilities, ClientInfo: &native.Implementation{Name: "goagent", Version: "1"}})
 	if err != nil {
 		p.Close()
 		return nil, fmt.Errorf("ACP initialize: %w", err)

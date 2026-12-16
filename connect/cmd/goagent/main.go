@@ -86,7 +86,7 @@ func connectCommand(ctx context.Context, args []string, stdin io.Reader, stdout,
 	server := f.String("server", "", "Kao service URL")
 	account := f.String("account", "", "exact account ID")
 	name := f.String("name", "", "device alias")
-	agents := f.String("agents", "codex", "installed native agents")
+	agents := f.String("agents", "codex", "installed agents (codex, claude, codebuddy, codebuddy-native)")
 	dataDir := f.String("data-dir", "", "private storage root")
 	consent := f.Bool("consent", false, "authorize remote agent execution")
 	runID := f.String("run", "", "exact unresolved run ID")

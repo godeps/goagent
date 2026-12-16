@@ -46,7 +46,13 @@ type Result struct {
 }
 
 // Executor never downloads a runtime.
-type Executor struct{ CodexPath, ClaudePath, CodeBuddyPath string }
+type Executor struct {
+	CodexPath, ClaudePath, CodeBuddyPath string
+	// CodeBuddyBackend defaults to ACP. "native" selects the vendor SDK explicitly.
+	CodeBuddyBackend string
+	// ACP contains locally authorized executable configurations for additional agents.
+	ACP map[string]ACPConfig
+}
 
 func (e *Executor) Run(ctx context.Context, req Request, emit Emitter, approve Approver) (Result, error) {
 	if req.CommandHook == nil || req.StopProcess == nil || req.Env == nil || req.CWD == "" || req.Prompt == "" || emit == nil || approve == nil {
@@ -70,8 +76,23 @@ func (e *Executor) Run(ctx context.Context, req Request, emit Emitter, approve A
 		if e.CodeBuddyPath == "" {
 			return Result{State: Failed}, errors.New("codebuddy CLI not configured")
 		}
+		switch e.CodeBuddyBackend {
+		case "", "acp":
+			return e.runACP(ctx, req, ACPConfig{Command: e.CodeBuddyPath, Args: []string{"--acp"}}, emit, approve)
+		case "native":
+			return e.runCodeBuddy(ctx, req, emit, approve)
+		default:
+			return Result{State: Failed}, errors.New("unknown CodeBuddy backend")
+		}
+	case "codebuddy-native":
+		if e.CodeBuddyPath == "" {
+			return Result{State: Failed}, errors.New("codebuddy CLI not configured")
+		}
 		return e.runCodeBuddy(ctx, req, emit, approve)
 	default:
+		if cfg, ok := e.ACP[req.Agent]; ok && cfg.Command != "" {
+			return e.runACP(ctx, req, cfg, emit, approve)
+		}
 		return Result{State: Failed}, errors.New("unsupported local agent")
 	}
 }

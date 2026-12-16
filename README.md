@@ -75,9 +75,7 @@ It is not a dynamic account-readiness check. Use `RequireCapabilities` to
 reject missing runtime contracts. iFlow is no longer bundled.
 
 The supervised finite-task `runner` and [GoAgent Connect](connect/README.md)
-can run native Codex, Claude Code and CodeBuddy tasks. CodeBuddy supports
-streaming, session resumption, approval and cancellation with explicit terminal
-results; live steering and session sharing are not advertised.
+can run native Codex, Claude Code and CodeBuddy tasks. CodeBuddy uses ACP by default (`codebuddy --acp`), supports streaming, strict session continuation, one-time approval and cancellation with explicit terminal results. The supervised runner accepts additional locally configured ACP programs through `Executor.ACP`, never remote-supplied commands. The vendor SDK remains explicit via `CodeBuddyBackend: "native"` or interactive `backend: "native"`. Native and ACP finite-run session IDs are not interchangeable; the ACP prefix prevents accidental continuation through a different backend. CodeBuddy live steering and session sharing are not advertised. See [ACP execution](docs/acp-execution.md).
 
 ## Install
 

@@ -125,7 +125,7 @@ func newHandshakeTestSession(tr *transport) *acpSession {
 func TestHandshake_ResumesViaSessionResumeWhenOnlyResumeAdvertised(t *testing.T) {
 	tr, srv, cancel := startACPScriptedServer(t, []any{
 		initializeResult(false, true, false),
-		map[string]any{"sessionId": "sess-resumed"},
+		map[string]any{"sessionId": "sess-old"},
 	})
 	defer cancel()
 
@@ -140,8 +140,8 @@ func TestHandshake_ResumesViaSessionResumeWhenOnlyResumeAdvertised(t *testing.T)
 	if srv.calledMethod("session/new") {
 		t.Fatalf("session/new must not be called when a resume capability exists, got %v", srv.called())
 	}
-	if got := s.currentACPSessionID(); got != "sess-resumed" {
-		t.Fatalf("agent session id = %q, want %q", got, "sess-resumed")
+	if got := s.currentACPSessionID(); got != "sess-old" {
+		t.Fatalf("agent session id = %q, want %q", got, "sess-old")
 	}
 }
 
@@ -150,7 +150,7 @@ func TestHandshake_ResumesViaSessionResumeWhenOnlyResumeAdvertised(t *testing.T)
 func TestHandshake_ResumesViaSessionLoadWhenOnlyLoadAdvertised(t *testing.T) {
 	tr, srv, cancel := startACPScriptedServer(t, []any{
 		initializeResult(true, false, false),
-		map[string]any{"sessionId": "sess-loaded"},
+		map[string]any{"sessionId": "sess-old"},
 	})
 	defer cancel()
 
@@ -165,34 +165,20 @@ func TestHandshake_ResumesViaSessionLoadWhenOnlyLoadAdvertised(t *testing.T) {
 	if srv.calledMethod("session/resume") {
 		t.Fatalf("session/resume must not be called when not advertised, got %v", srv.called())
 	}
-	if got := s.currentACPSessionID(); got != "sess-loaded" {
-		t.Fatalf("agent session id = %q, want %q", got, "sess-loaded")
+	if got := s.currentACPSessionID(); got != "sess-old" {
+		t.Fatalf("agent session id = %q, want %q", got, "sess-old")
 	}
 }
 
-// A failed resume must fall back to session/new so the session still
-// becomes usable.
-func TestHandshake_FallsBackToNewWhenResumeFails(t *testing.T) {
-	tr, srv, cancel := startACPScriptedServer(t, []any{
-		initializeResult(false, true, false),
-		nil, // session/resume -> JSON-RPC error
-		map[string]any{"sessionId": "sess-fresh"},
-	})
+func TestHandshake_DoesNotReplaceFailedResume(t *testing.T) {
+	tr, srv, cancel := startACPScriptedServer(t, []any{initializeResult(false, true, false), nil})
 	defer cancel()
-
 	s := newHandshakeTestSession(tr)
-	if err := s.handshake("sess-old", ""); err != nil {
-		t.Fatalf("handshake: %v", err)
+	if err := s.handshake("sess-old", ""); err == nil {
+		t.Fatal("resume failure hidden")
 	}
-
-	if !srv.calledMethod("session/resume") {
-		t.Fatalf("expected session/resume to be attempted, got %v", srv.called())
-	}
-	if !srv.calledMethod("session/new") {
-		t.Fatalf("expected fallback to session/new, got %v", srv.called())
-	}
-	if got := s.currentACPSessionID(); got != "sess-fresh" {
-		t.Fatalf("agent session id = %q, want %q", got, "sess-fresh")
+	if !srv.calledMethod("session/resume") || srv.calledMethod("session/new") {
+		t.Fatal("incorrect resume handling")
 	}
 }
 
@@ -217,24 +203,15 @@ func TestHandshake_NoResumeWhenNoSessionID(t *testing.T) {
 	}
 }
 
-// A server advertising neither capability is started fresh.
-func TestHandshake_NewWhenNoCapabilityAdvertised(t *testing.T) {
-	tr, srv, cancel := startACPScriptedServer(t, []any{
-		initializeResult(false, false, false),
-		map[string]any{"sessionId": "sess-fresh"},
-	})
+func TestHandshake_DoesNotReplaceUnsupportedResume(t *testing.T) {
+	tr, srv, cancel := startACPScriptedServer(t, []any{initializeResult(false, false, false)})
 	defer cancel()
-
 	s := newHandshakeTestSession(tr)
-	if err := s.handshake("sess-old", ""); err != nil {
-		t.Fatalf("handshake: %v", err)
+	if err := s.handshake("sess-old", ""); err == nil {
+		t.Fatal("missing resume support hidden")
 	}
-
-	if srv.calledMethod("session/resume") || srv.calledMethod("session/load") {
-		t.Fatalf("no resume call expected, got %v", srv.called())
-	}
-	if !srv.calledMethod("session/new") {
-		t.Fatalf("expected session/new, got %v", srv.called())
+	if srv.calledMethod("session/new") {
+		t.Fatal("unexpected replacement session")
 	}
 }
 
@@ -274,7 +251,7 @@ func TestHandshake_CompletesPromptly(t *testing.T) {
 		defer close(done)
 		tr, _, cancel := startACPScriptedServer(t, []any{
 			initializeResult(false, true, false),
-			map[string]any{"sessionId": "sess-resumed"},
+			map[string]any{"sessionId": "sess-old"},
 		})
 		defer cancel()
 		s := newHandshakeTestSession(tr)

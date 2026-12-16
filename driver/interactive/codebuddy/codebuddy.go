@@ -21,6 +21,7 @@ import (
 	native "github.com/godeps/codebuddy-agent-sdk-go"
 	"github.com/godeps/codebuddy-agent-sdk-go/protocol"
 	"github.com/godeps/goagent"
+	sharedacp "github.com/godeps/goagent/driver/interactive/acp"
 	"github.com/godeps/goagent/interactive"
 )
 
@@ -49,6 +50,73 @@ type Agent struct {
 // New supports the default permission profile. Tool approval always
 // requires an explicit current request. Unknown permission modes are rejected.
 func New(opts map[string]any) (interactive.Agent, error) {
+	backend, _ := opts["backend"].(string)
+	if backend == "native" {
+		return NewNative(opts)
+	}
+	if backend != "" && backend != "acp" {
+		return nil, errors.New("unknown CodeBuddy backend")
+	}
+	for _, key := range []string{"run_as_user", "permission_profile", "sandbox", "allowed_tools", "disallowed_tools", "dangerously_skip_permissions", "tools"} {
+		if v, ok := opts[key]; ok && v != nil {
+			return nil, fmt.Errorf("CodeBuddy ACP does not implement %s; explicitly select native where supported", key)
+		}
+	}
+	config := maps.Clone(opts)
+	if config == nil {
+		config = map[string]any{}
+	}
+	cmd, _ := config["cmd"].(string)
+	if cmd == "" {
+		cmd = "codebuddy"
+	}
+	path, err := exec.LookPath(cmd)
+	if err != nil {
+		return nil, fmt.Errorf("codebuddy executable: %w", err)
+	}
+	cmd = path
+	cwd, _ := config["work_dir"].(string)
+	if cwd == "" {
+		return nil, errors.New("codebuddy requires work_dir")
+	}
+	st, err := os.Stat(cwd)
+	if err != nil || !st.IsDir() {
+		return nil, errors.New("codebuddy work_dir is not a directory")
+	}
+	mode, _ := config["mode"].(string)
+	if mode != "" && mode != "default" {
+		return nil, errors.New("codebuddy only supports default permission mode")
+	}
+	delete(config, "mode")
+	if v, exists := config["env"]; exists && v != nil {
+		if _, ok := v.(map[string]string); !ok {
+			return nil, errors.New("codebuddy env must be a string map")
+		}
+		config["replace_env"] = true
+	}
+	if v, exists := config["env_overrides"]; exists && v != nil {
+		m, ok := v.(map[string]string)
+		if !ok || config["env"] != nil {
+			return nil, errors.New("invalid CodeBuddy env_overrides")
+		}
+		config["env"] = m
+		config["replace_env"] = false
+	}
+	if v, ok := config["args"]; ok && v != nil {
+		a, valid := v.([]string)
+		if !valid || len(a) != 1 || a[0] != "--acp" {
+			return nil, errors.New("CodeBuddy ACP requires its fixed --acp argument")
+		}
+	}
+	config["cmd"] = []string{cmd}
+	config["args"] = []string{"--acp"}
+	config["agent_name"] = "codebuddy"
+	config["display_name"] = "CodeBuddy"
+	return sharedacp.New(config)
+}
+
+// NewNative explicitly selects the vendor SDK; no automatic fallback.
+func NewNative(opts map[string]any) (interactive.Agent, error) {
 	cmd, _ := opts["cmd"].(string)
 	if cmd == "" {
 		cmd = "codebuddy"
@@ -108,7 +176,7 @@ func New(opts map[string]any) (interactive.Agent, error) {
 // WorkspaceAgentOptions returns a defensive constructor snapshot. The host
 // must reauthorize the target work_dir and keep environment values private.
 func (a *Agent) WorkspaceAgentOptions() map[string]any {
-	opts := map[string]any{"cmd": a.binary, "mode": "default", "model": a.model}
+	opts := map[string]any{"cmd": a.binary, "mode": "default", "model": a.model, "backend": "native"}
 	if a.env != nil {
 		opts["env"] = maps.Clone(a.env)
 	}

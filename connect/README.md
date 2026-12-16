@@ -17,7 +17,7 @@ CGO_ENABLED=0 go build -o goagent ./cmd/goagent
 ```
 
 Install the selected native programs and log in on the device first. The
-default driver is Codex. Select `--agents codebuddy` for CodeBuddy, or a comma-separated list such as `--agents codex,claude,codebuddy`. CodeBuddy supports supervised finite turns, native session resume, tool approvals, cancellation and Kao file exchange. Steering and live sharing remain Codex-only.
+default driver is Codex. Select `--agents codebuddy` for CodeBuddy, or a comma-separated list such as `--agents codex,claude,codebuddy`. CodeBuddy supports supervised finite turns, ACP session continuation, tool approvals, cancellation and Kao file exchange. Steering and live sharing remain Codex-only.
 Create a pairing in the Kao project Agents page and type the code at the
 terminal prompt. Pairing creates one persistent identity for this service and
 account. The operator then grants the project an explicit agent and workspace.
@@ -88,3 +88,7 @@ go vet ./...
 
 The parent module and this module have separate test suites. The connector
 tests use disposable credentials and protocol peers. See NOTICE for provenance.
+
+### CodeBuddy protocol selection
+
+`--agents codebuddy` starts the locally installed CodeBuddy CLI with `--acp`. Ensure the device process PATH resolves a supported Node.js version (CodeBuddy 2.191.3 requires at least 18.20.8). Use `--agents codebuddy-native` only for the explicit vendor SDK backend, with its own grant and session identity. A failed ACP initialization or session continuation will not switch to native.

@@ -92,10 +92,14 @@ func nativeExecutor(agents []string) (*runner.Executor, error) {
 	}
 	e := &runner.Executor{}
 	for _, agent := range agents {
-		if agent != "codex" && agent != "claude" && agent != "codebuddy" {
+		if agent != "codex" && agent != "claude" && agent != "codebuddy" && agent != "codebuddy-native" {
 			return nil, errors.New("unsupported native driver")
 		}
-		path, err := exec.LookPath(agent)
+		command := agent
+		if agent == "codebuddy-native" {
+			command = "codebuddy"
+		}
+		path, err := exec.LookPath(command)
 		if err != nil {
 			return nil, fmt.Errorf("configured local CLI is unavailable: %s", agent)
 		}
@@ -104,11 +108,35 @@ func nativeExecutor(agents []string) (*runner.Executor, error) {
 			e.CodexPath = path
 		case "claude":
 			e.ClaudePath = path
-		case "codebuddy":
+		case "codebuddy", "codebuddy-native":
+			if err := probeCodeBuddy(path); err != nil {
+				return nil, err
+			}
 			e.CodeBuddyPath = path
 		}
 	}
 	return e, nil
+}
+
+// Probe the exact local CLI and controlled PATH before persisting a device
+// grant. The version check does not contact the model or expose stderr.
+func probeCodeBuddy(path string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, path, "--version")
+	cmd.Env = []string{}
+	for k, v := range RemoteEnvironment() {
+		cmd.Env = append(cmd.Env, k+"="+v)
+	}
+	if e := PrepareRemoteCommand(cmd); e != nil {
+		return e
+	}
+	err := cmd.Run()
+	stop := StopRemoteCommand(cmd)
+	if err != nil || stop != nil {
+		return errors.New("CodeBuddy CLI readiness check failed; verify the executable and supported Node.js in the device PATH")
+	}
+	return nil
 }
 
 // Start runs a registered native device. Use Runtime directly to supply an

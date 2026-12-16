@@ -28,6 +28,10 @@ type Agent struct {
 	extraEnv     []string
 	sessionEnv   []string
 	authMethod   string // optional, e.g. "cursor_login" for Cursor CLI (see authenticate RPC)
+	agentName    string
+	replaceEnv   bool
+	commandHook  func(*exec.Cmd) error
+	stopProcess  func(*exec.Cmd) error
 	displayName  string // optional, for doctor (default "ACP")
 
 	// mode is the pending permission mode to apply to new sessions.
@@ -130,7 +134,19 @@ func New(opts map[string]any) (core.Agent, error) {
 	effort, _ := opts["reasoning_effort"].(string)
 	effort = strings.TrimSpace(effort)
 
+	name, _ := opts["agent_name"].(string)
+	if name == "" {
+		name = "acp"
+	}
+	replaceEnv, _ := opts["replace_env"].(bool)
+	hook, _ := opts["command_hook"].(func(*exec.Cmd) error)
+	stop, _ := opts["stop_process"].(func(*exec.Cmd) error)
+	if (hook == nil) != (stop == nil) {
+		return nil, fmt.Errorf("acp: command_hook and stop_process must be supplied together")
+	}
+	model, _ := opts["model"].(string)
 	return &Agent{
+		agentName: name, replaceEnv: replaceEnv, commandHook: hook, stopProcess: stop, modelOverride: model,
 		workDir:      workDir,
 		cmd:          cmdStr,
 		cliExtraArgs: cliExtraArgs,
@@ -213,7 +229,12 @@ func parseStringSlice(v any) []string {
 	}
 }
 
-func (a *Agent) Name() string { return "acp" }
+func (a *Agent) Name() string {
+	if a.agentName == "" {
+		return "acp"
+	}
+	return a.agentName
+}
 
 func (a *Agent) SetWorkDir(dir string) {
 	a.mu.Lock()
@@ -238,12 +259,22 @@ func (a *Agent) WorkspaceAgentOptions() map[string]any {
 	if len(a.args) > 0 {
 		opts["args"] = append([]string(nil), a.args...)
 	}
-	if len(a.staticEnv) > 0 {
+	if a.replaceEnv {
+		opts["replace_env"] = true
+	}
+	if a.agentName != "" {
+		opts["agent_name"] = a.agentName
+	}
+	if len(a.staticEnv) > 0 || a.replaceEnv {
 		env := make(map[string]string, len(a.staticEnv))
 		for k, v := range a.staticEnv {
 			env[k] = v
 		}
-		opts["env"] = env
+		if a.agentName == "codebuddy" && !a.replaceEnv {
+			opts["env_overrides"] = env
+		} else {
+			opts["env"] = env
+		}
 	}
 	if a.authMethod != "" {
 		opts["auth_method"] = a.authMethod
@@ -251,6 +282,11 @@ func (a *Agent) WorkspaceAgentOptions() map[string]any {
 	if a.displayName != "" {
 		opts["display_name"] = a.displayName
 	}
+	a.modelsMu.RLock()
+	if a.modelOverride != "" {
+		opts["model"] = a.modelOverride
+	}
+	a.modelsMu.RUnlock()
 	return opts
 }
 
@@ -290,10 +326,16 @@ func (a *Agent) StartSession(ctx context.Context, sessionID string) (core.AgentS
 		initialModel:        pendingModel,
 		initialThoughtLevel: pendingThought,
 		callbacks:           a,
+		replaceEnv:          a.replaceEnv, commandHook: a.commandHook, stopProcess: a.stopProcess,
 	})
 }
 
-func (a *Agent) Stop() error { return nil }
+func (a *Agent) Stop() error {
+	if s := a.activeSession.Load(); s != nil {
+		return s.Close()
+	}
+	return nil
+}
 
 func (a *Agent) SupportsNativeGoalPrompt() bool { return true }
 

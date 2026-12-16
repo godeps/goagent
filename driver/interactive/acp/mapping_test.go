@@ -306,3 +306,13 @@ func TestMapSessionUpdate_agentThoughtChunk(t *testing.T) {
 		}
 	}
 }
+
+func TestPermissionDoesNotSelectPersistentOrArbitraryOption(t *testing.T) {
+	options := []permissionOption{{OptionID: "always", Kind: "allow_always"}, {OptionID: "never", Kind: "reject_always"}, {OptionID: "unknown", Name: "Allow"}}
+	if pickPermissionOptionID(true, options) != "" || pickPermissionOptionID(false, options) != "" {
+		t.Fatal("persistent or unidentified choice selected")
+	}
+	if buildPermissionResult(true, "")["outcome"].(map[string]any)["outcome"] != "cancelled" {
+		t.Fatal("empty allow was not cancelled")
+	}
+}

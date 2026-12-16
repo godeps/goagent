@@ -1,8 +1,8 @@
 package acp
 
 import (
-	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -67,6 +67,10 @@ type acpSession struct {
 	// synthetic EventResult so the engine's unsolicited reader relays them
 	// to the platform instead of buffering them until the next turn.
 	promptInFlight atomic.Int32
+	replaying      atomic.Bool
+	closeOnce      sync.Once
+	closeErr       error
+	stopProcess    func(*exec.Cmd) error
 
 	callbacks sessionCallbacks // may be nil (tests, integration harness)
 }
@@ -97,6 +101,9 @@ type acpSessionConfig struct {
 	// `thought_level` config option that some agents publish (CodeBuddy).
 	initialThoughtLevel string
 	callbacks           sessionCallbacks // may be nil
+	replaceEnv          bool
+	commandHook         func(*exec.Cmd) error
+	stopProcess         func(*exec.Cmd) error
 }
 
 func newACPSession(ctx context.Context, cfg acpSessionConfig) (*acpSession, error) {
@@ -120,7 +127,11 @@ func newACPSession(ctx context.Context, cfg acpSessionConfig) (*acpSession, erro
 
 	cmd := exec.CommandContext(sessionCtx, cfg.command, cfg.args...)
 	cmd.Dir = absWorkDir
-	cmd.Env = core.MergeEnv(os.Environ(), cfg.extraEnv)
+	if cfg.replaceEnv {
+		cmd.Env = append([]string{}, cfg.extraEnv...)
+	} else {
+		cmd.Env = core.MergeEnv(os.Environ(), cfg.extraEnv)
+	}
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -132,8 +143,16 @@ func newACPSession(ctx context.Context, cfg acpSessionConfig) (*acpSession, erro
 		cancel()
 		return nil, fmt.Errorf("acp: stdout pipe: %w", err)
 	}
-	var stderrBuf bytes.Buffer
-	cmd.Stderr = io.MultiWriter(&stderrBuf, os.Stderr)
+	cmd.Stderr = io.Discard
+	s.stopProcess = cfg.stopProcess
+	if cfg.commandHook != nil {
+		if err := cfg.commandHook(cmd); err != nil {
+			cancel()
+			stdin.Close()
+			stdout.Close()
+			return nil, err
+		}
+	}
 
 	s.cmd = cmd
 	s.tr = newTransport(stdout, stdin, s.onNotification, s.onServerRequest)
@@ -149,14 +168,9 @@ func newACPSession(ctx context.Context, cfg acpSessionConfig) (*acpSession, erro
 		s.tr.readLoop(sessionCtx)
 		waitErr := cmd.Wait()
 		if waitErr != nil {
-			msg := stderrBuf.String()
-			if msg != "" {
-				slog.Error("acp: process exited", "error", waitErr, "stderr", msg)
-				s.emit(core.Event{Type: core.EventError, Error: fmt.Errorf("%s", strings.TrimSpace(msg))})
-			} else {
-				slog.Debug("acp: process exited", "error", waitErr)
-			}
+			slog.Debug("acp: process exited with nonzero status")
 		}
+
 		s.alive.Store(false)
 	}()
 
@@ -170,35 +184,23 @@ func newACPSession(ctx context.Context, cfg acpSessionConfig) (*acpSession, erro
 	// log and carry on with whatever mode the server defaulted to —
 	// the alternative would be to reject the session entirely, which
 	// is worse UX for a non-critical control.
-	if strings.TrimSpace(cfg.initialMode) != "" {
-		if ok := s.SetLiveMode(cfg.initialMode); !ok {
-			slog.Warn("acp: initial mode could not be applied",
-				"mode", cfg.initialMode,
-				"session_id", s.currentACPSessionID(),
-			)
-		}
+	if strings.TrimSpace(cfg.initialMode) != "" && !s.SetLiveMode(cfg.initialMode) {
+		_ = s.Close()
+		return nil, fmt.Errorf("acp: requested mode unavailable")
 	}
 
 	// A model chosen via /model outlives the session it was set on (the
 	// engine closes the session on switch and starts a fresh one for the
 	// next turn), so re-apply it here: session/load would otherwise
 	// restore the model that was persisted when the session was created.
-	if strings.TrimSpace(cfg.initialModel) != "" {
-		if ok := s.SetLiveModel(cfg.initialModel); !ok {
-			slog.Warn("acp: initial model could not be applied",
-				"model", cfg.initialModel,
-				"session_id", s.currentACPSessionID(),
-			)
-		}
+	if strings.TrimSpace(cfg.initialModel) != "" && !s.SetLiveModel(cfg.initialModel) {
+		_ = s.Close()
+		return nil, fmt.Errorf("acp: requested model unavailable")
 	}
 
-	if strings.TrimSpace(cfg.initialThoughtLevel) != "" {
-		if ok := s.SetLiveThoughtLevel(cfg.initialThoughtLevel); !ok {
-			slog.Warn("acp: initial thought level could not be applied",
-				"thought_level", cfg.initialThoughtLevel,
-				"session_id", s.currentACPSessionID(),
-			)
-		}
+	if strings.TrimSpace(cfg.initialThoughtLevel) != "" && !s.SetLiveThoughtLevel(cfg.initialThoughtLevel) {
+		_ = s.Close()
+		return nil, fmt.Errorf("acp: requested thought level unavailable")
 	}
 
 	if s.callbacks != nil {
@@ -266,71 +268,38 @@ func (s *acpSession) handshake(resumeSessionID string, authMethod string) error 
 		slog.Debug("acp: authenticated", "method_id", authMethod)
 	}
 
-	// Resume the persisted session when the identifier is a real one and
-	// the server advertises a way to do it. ACP offers two optional
-	// capabilities: `session/load` (loadSession) and `session/resume`
-	// (sessionCapabilities.resume). Servers are free to implement only
-	// the latter, so prefer the newer `session/resume` and fall back to
-	// `session/load`; a server advertising neither is simply started
-	// fresh. Resuming by a new session id would silently drop the
-	// conversation, so this must not degrade to `session/new` while a
-	// resume capability is still on the table.
+	// An explicitly requested conversation must never be replaced.
 	if resumeSessionID != "" && resumeSessionID != core.ContinueSession {
-		var resumeMethod string
-		switch {
-		case resumeSupported:
-			resumeMethod = "session/resume"
-		case initOut.AgentCapabilities.LoadSession:
-			resumeMethod = "session/load"
+		method := ""
+		if resumeSupported {
+			method = "session/resume"
+		} else if initOut.AgentCapabilities.LoadSession {
+			method = "session/load"
 		}
-		// Both resume methods may replay conversation history the way
-		// `session/load` does, and a long replay can fill the bounded
-		// events channel and stall the transport read loop. PR #2038
-		// addresses that with a `replaying` guard on acpSession; it is
-		// not merged yet, so this call site cannot set the flag. When
-		// that guard lands it has to cover this path too, otherwise
-		// servers advertising `resume` reintroduce the deadlock #2038
-		// was written to fix.
-		if resumeMethod != "" {
-			resumeRes, err := s.tr.call(s.ctx, resumeMethod, map[string]any{
-				"sessionId":  resumeSessionID,
-				"cwd":        s.workDir,
-				"mcpServers": []any{},
-			})
-			if err != nil {
-				slog.Warn("acp: session resume failed, starting new session",
-					"method", resumeMethod, "error", err)
-			} else {
-				var rr struct {
-					SessionID     string            `json:"sessionId"`
-					Modes         *acpModesBlock    `json:"modes"`
-					ConfigOptions []acpConfigOption `json:"configOptions"`
-				}
-				if uerr := json.Unmarshal(resumeRes, &rr); uerr != nil {
-					// The body is allowed to be a configOptions-only
-					// object, but a malformed one is worth a trace: we
-					// adopt the requested id regardless, so this line is
-					// the only evidence it happened.
-					slog.Debug("acp: parse resume result failed, keeping requested session id",
-						"method", resumeMethod, "error", uerr)
-				}
-				// A successful resume acknowledges the id we asked for.
-				// Servers may echo it back, but some (e.g. servers that
-				// only return configOptions) omit it - adopting the
-				// requested id is the correct reading either way. Without
-				// this, a server that returns no sessionId would never be
-				// resumed and the conversation would be silently replaced
-				// by a fresh session.
-				resumedID := rr.SessionID
-				if resumedID == "" {
-					resumedID = resumeSessionID
-				}
-				s.setACPSessionID(resumedID)
-				s.absorbModes(rr.Modes)
-				s.absorbConfigOptions(rr.ConfigOptions)
-				return nil
-			}
+		if method == "" {
+			return fmt.Errorf("acp: agent does not support session continuation")
 		}
+		s.replaying.Store(true)
+		defer s.replaying.Store(false)
+		data, err := s.tr.call(s.ctx, method, map[string]any{"sessionId": resumeSessionID, "cwd": s.workDir, "mcpServers": []any{}})
+		if err != nil {
+			return fmt.Errorf("acp: session continuation failed")
+		}
+		var rr struct {
+			SessionID     string            `json:"sessionId"`
+			Modes         *acpModesBlock    `json:"modes"`
+			ConfigOptions []acpConfigOption `json:"configOptions"`
+		}
+		if err = json.Unmarshal(data, &rr); err != nil {
+			return fmt.Errorf("acp: invalid continuation response")
+		}
+		if rr.SessionID != "" && rr.SessionID != resumeSessionID {
+			return fmt.Errorf("acp: continuation changed session identity")
+		}
+		s.setACPSessionID(resumeSessionID)
+		s.absorbModes(rr.Modes)
+		s.absorbConfigOptions(rr.ConfigOptions)
+		return nil
 	}
 
 	newParams := map[string]any{
@@ -604,6 +573,15 @@ func (s *acpSession) onNotification(method string, params json.RawMessage) {
 		slog.Debug("acp: notification", "method", method)
 		return
 	}
+	var identity struct {
+		SessionID string `json:"sessionId"`
+	}
+	if json.Unmarshal(params, &identity) != nil {
+		return
+	}
+	if sid := s.currentACPSessionID(); sid != "" && identity.SessionID != sid {
+		return
+	}
 	if s.goalCommands.Update(params) {
 		return
 	}
@@ -612,6 +590,9 @@ func (s *acpSession) onNotification(method string, params json.RawMessage) {
 	s.maybeAbsorbCurrentModeUpdate(params)
 	s.maybeAbsorbUsageUpdate(params)
 	s.maybeAbsorbConfigOptionUpdate(params)
+	if s.replaying.Load() {
+		return
+	}
 	sid := s.currentACPSessionID()
 	slog.Debug("acp: session/update", "session_id", sid, "params_bytes", len(params))
 	hasVisible := false
@@ -827,7 +808,11 @@ func (s *acpSession) handlePermissionRequest(id json.RawMessage, params json.Raw
 		return
 	}
 	slog.Debug("acp: permission request", "params_bytes", len(params))
-	reqKey := jsonIDKey(id)
+	if s.replaying.Load() || p.SessionID != s.currentACPSessionID() {
+		_ = s.tr.respondSuccess(id, buildPermissionResult(false, ""))
+		return
+	}
+	reqKey := "req_" + rand.Text()
 	toolName := p.ToolCall.Title
 	if toolName == "" {
 		toolName = p.ToolCall.Kind
@@ -969,11 +954,12 @@ func (s *acpSession) Send(prompt string, messageID string, images []core.ImageAt
 		s.emit(core.Event{Type: core.EventError, Error: err})
 		return fmt.Errorf("acp: session/prompt: %w", err)
 	}
-	slog.Debug("acp: session/prompt response", "session_id", sid, "response_len", len(res), "response", string(res))
+	slog.Debug("acp: session/prompt response", "response_len", len(res))
 
 	// Absorb per-turn usage (esp. cachedReadTokens) into the context snapshot.
 	var pr struct {
-		Usage struct {
+		StopReason string `json:"stopReason"`
+		Usage      struct {
 			InputTokens      int `json:"inputTokens"`
 			OutputTokens     int `json:"outputTokens"`
 			TotalTokens      int `json:"totalTokens"`
@@ -990,6 +976,13 @@ func (s *acpSession) Send(prompt string, messageID string, images []core.ImageAt
 		s.lastUsage.TotalTokens = pr.Usage.TotalTokens
 		s.haveUsage = true
 		s.usageMu.Unlock()
+	}
+
+	if pr.StopReason != "end_turn" {
+		s.promptInFlight.Add(-1)
+		err := fmt.Errorf("acp: unsuccessful or unconfirmed terminal result")
+		s.emit(core.Event{Type: core.EventError, Error: err, SessionID: sid})
+		return err
 	}
 
 	// Text was streamed via session/update; engine aggregates EventText.
@@ -1073,7 +1066,7 @@ func (s *acpSession) RespondPermission(requestID string, result core.PermissionR
 	optID := pickPermissionOptionID(allow, st.Options)
 	if allow && optID == "" {
 		slog.Warn("acp: allow requested but agent sent no options", "request_id", requestID)
-		return s.tr.respondError(st.RPCID, -32603, "no permission options from agent")
+		return s.tr.respondSuccess(st.RPCID, buildPermissionResult(false, ""))
 	}
 	res := buildPermissionResult(allow, optID)
 
@@ -1112,23 +1105,26 @@ func (s *acpSession) Alive() bool {
 }
 
 func (s *acpSession) Close() error {
-	s.alive.Store(false)
-	s.cancel()
-	if s.cmd != nil && s.cmd.Process != nil {
-		_ = s.cmd.Process.Kill()
-	}
-	done := make(chan struct{})
-	go func() {
-		s.wg.Wait()
-		close(done)
-	}()
-	select {
-	case <-done:
-		close(s.events)
-	case <-time.After(8 * time.Second):
-		slog.Warn("acp: close timed out waiting for I/O loop")
-	}
-	return nil
+	s.closeOnce.Do(func() {
+		s.alive.Store(false)
+		s.cancel()
+		if s.cmd != nil && s.cmd.Process != nil {
+			if s.stopProcess != nil {
+				s.closeErr = s.stopProcess(s.cmd)
+			} else {
+				_ = s.cmd.Process.Kill()
+			}
+		}
+		done := make(chan struct{})
+		go func() { s.wg.Wait(); close(done) }()
+		select {
+		case <-done:
+			close(s.events)
+		case <-time.After(8 * time.Second):
+			s.closeErr = fmt.Errorf("acp: process or stream closure unconfirmed")
+		}
+	})
+	return s.closeErr
 }
 
 // summarizeACPToolInput extracts a human-readable summary from ACP tool rawInput.

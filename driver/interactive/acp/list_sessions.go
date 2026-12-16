@@ -74,7 +74,11 @@ func (a *Agent) probeSpawn(ctx context.Context, cwd string) (*transport, *bytes.
 	allArgs := append(append([]string{}, a.cliExtraArgs...), a.args...)
 	cmd := exec.CommandContext(ctx, a.cmd, allArgs...)
 	cmd.Dir = cwd
-	cmd.Env = core.MergeEnv(os.Environ(), a.extraEnv)
+	if a.replaceEnv {
+		cmd.Env = append([]string{}, a.extraEnv...)
+	} else {
+		cmd.Env = core.MergeEnv(os.Environ(), a.extraEnv)
+	}
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

@@ -14,17 +14,23 @@ func (e *Executor) Capabilities(agent string) goagent.Capabilities {
 		if e.ClaudePath == "" {
 			return nil
 		}
-	case "codebuddy":
+	case "codebuddy", "codebuddy-native":
 		if e.CodeBuddyPath == "" {
 			return nil
 		}
 	default:
-		return nil
+		if cfg, ok := e.ACP[agent]; !ok || cfg.Command == "" {
+			return nil
+		}
 	}
-	return goagent.Capabilities{
+	caps := goagent.Capabilities{
 		goagent.Streaming:            goagent.CapabilityNative,
 		goagent.ProviderThreadResume: goagent.CapabilityNative,
 		goagent.Approval:             goagent.CapabilityHostBridged,
 		goagent.ProcessSupervision:   goagent.CapabilityHostBridged,
 	}
+	if agent != "codex" && agent != "claude" && agent != "codebuddy" && agent != "codebuddy-native" {
+		delete(caps, goagent.ProviderThreadResume)
+	}
+	return caps
 }

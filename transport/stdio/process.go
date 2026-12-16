@@ -22,6 +22,8 @@ type Options struct {
 	// TransformEnv permits the host to add trace propagation and enforce policy.
 	TransformEnv func([]string) []string
 	Grace        time.Duration
+	// CommandHook allows the host to install process-tree cancellation before Start.
+	CommandHook func(*exec.Cmd) error
 }
 
 type Process struct {
@@ -65,6 +67,15 @@ func Start(ctx context.Context, opts Options) (*Process, error) {
 		return nil, err
 	}
 	cmd.Stdout = writer
+	if opts.CommandHook != nil {
+		if err := opts.CommandHook(cmd); err != nil {
+			cancel()
+			input.Close()
+			output.Close()
+			writer.Close()
+			return nil, err
+		}
+	}
 	if err := cmd.Start(); err != nil {
 		cancel()
 		input.Close()

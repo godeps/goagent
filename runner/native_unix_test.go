@@ -24,6 +24,12 @@ func TestNativeAgentPeer(t *testing.T) {
 		return
 	}
 	mode := os.Getenv("RUNNER_TEST_MODE")
+	for _, arg := range os.Args {
+		if arg == "--acp" {
+			acpFixturePeer(mode)
+			return
+		}
+	}
 	if agent == "codebuddy" {
 		for i, arg := range os.Args {
 			if arg == "--resume" && (i+1 >= len(os.Args) || os.Args[i+1] != "native-fixture") {
@@ -195,7 +201,7 @@ func fixture(t *testing.T, agent, mode string) (*Executor, Request) {
 		}
 		return err
 	}
-	return &Executor{CodexPath: script, ClaudePath: script, CodeBuddyPath: script}, req
+	return &Executor{CodexPath: script, ClaudePath: script, CodeBuddyPath: script, CodeBuddyBackend: "native"}, req
 }
 func TestNativeStreamsResumeAndTerminalResults(t *testing.T) {
 	for _, agent := range []string{"codex", "claude", "codebuddy"} {
