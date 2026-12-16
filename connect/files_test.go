@@ -1,5 +1,3 @@
-//go:build linux || darwin
-
 package connect
 
 import (
@@ -12,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync/atomic"
 	"testing"
 )
@@ -71,13 +70,16 @@ func TestTransferDisallowsLinksTraversalAndOversize(t *testing.T) {
 	if e := os.Link(filepath.Join(dir, "file"), filepath.Join(dir, "hard")); e != nil {
 		t.Fatal(e)
 	}
-	if e := os.Symlink("file", filepath.Join(dir, "sym")); e != nil {
+	names := []string{"../escape", "secret/../../file", ".git/config", "/tmp/other", "hard", "big"}
+	if e := os.Symlink("file", filepath.Join(dir, "sym")); e == nil {
+		names = append(names, "sym")
+	} else if runtime.GOOS != "windows" {
 		t.Fatal(e)
 	}
 	if e := os.WriteFile(filepath.Join(dir, "big"), make([]byte, maxFile+1), 0600); e != nil {
 		t.Fatal(e)
 	}
-	for _, name := range []string{"../escape", "secret/../../file", ".git/config", "/tmp/other", "hard", "sym", "big"} {
+	for _, name := range names {
 		if e := (&Link{}).upload(context.Background(), dir, transfer{}, []string{name}); !errors.Is(e, errManifest) {
 			t.Errorf("%s: %v", name, e)
 		}

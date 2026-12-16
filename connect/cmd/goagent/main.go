@@ -198,6 +198,9 @@ func connectCommand(ctx context.Context, args []string, stdin io.Reader, stdout,
 
 func main() {
 	args := os.Args[1:]
+	if handled, code := remoteconnect.RunJobChild(args); handled {
+		os.Exit(code)
+	}
 	if len(args) > 0 && args[0] == "connect" {
 		args = args[1:]
 	}

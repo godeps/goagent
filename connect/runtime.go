@@ -473,7 +473,7 @@ func (r *Runtime) execute(ctx context.Context) error {
 	return r.finishExecution(runCtx, cancel, &workers, failures, run, cwd, native, emit, approve)
 }
 func (r *Runtime) finishExecution(runCtx context.Context, cancel context.CancelFunc, workers *sync.WaitGroup, failures chan error, run remote.Run, cwd, native string, emit runner.Emitter, approve runner.Approver) error {
-	result, runErr := r.runWithFiles(runCtx, run, runner.Request{Agent: run.Agent, Prompt: run.Prompt, CWD: cwd, SessionID: native, Env: r.Env, CommandHook: r.CommandHook, StopProcess: r.StopProcess}, emit, approve)
+	result, runErr := r.runWithFiles(runCtx, run, runner.Request{Agent: run.Agent, Prompt: run.Prompt, CWD: cwd, SessionID: native, AllowLegacyCodeBuddySession: run.Agent == "codebuddy" && native != "", Env: r.Env, CommandHook: r.CommandHook, StopProcess: r.StopProcess}, emit, approve)
 	cancel()
 	workers.Wait()
 	typ := result.State

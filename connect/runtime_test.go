@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/godeps/goagent/connect/internal/platform"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -99,10 +100,7 @@ func setup(t *testing.T) (*Store, *serviceAPI, *remote.Service, string) {
 func setupLimits(t *testing.T, limits remote.Limits) (*Store, *serviceAPI, *remote.Service, string) {
 	t.Helper()
 	ctx := context.Background()
-	fs, e := remote.NewFileStore(filepath.Join(t.TempDir(), "service"))
-	if e != nil {
-		t.Fatal(e)
-	}
+	fs := newTestRemoteStore(t)
 	svc, e := remote.NewService(fs, remote.Options{Namespace: "connect-test", LeaseDuration: time.Minute, Limits: limits})
 	if e != nil {
 		t.Fatal(e)
@@ -157,7 +155,7 @@ func TestProfileServiceAccountIsolationAndPrivateState(t *testing.T) {
 		t.Fatal("status exposed private contents")
 	}
 	info, e := os.Stat(filepath.Join(store.dir, "state.json"))
-	if e != nil || info.Mode().Perm() != 0o600 {
+	if e != nil || !platform.Private(filepath.Join(store.dir, "state.json"), info) {
 		t.Fatal("state is not private", e)
 	}
 	lock, e := store.Lock()

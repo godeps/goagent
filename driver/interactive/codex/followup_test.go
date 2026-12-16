@@ -91,7 +91,7 @@ if ($prompt -eq 'first') {
 				if !cancelWaiting && err != nil {
 					t.Fatalf("follow-up after process exit: %v", err)
 				}
-			case <-time.After(5 * time.Second):
+			case <-time.After(codexTestWait):
 				t.Fatal("follow-up did not unblock")
 			}
 			if !cancelWaiting {

@@ -7,7 +7,7 @@ with GoAgent drivers. The parent module has no dependency on this connector.
 ## Install and register
 
 Build from this directory using a Go toolchain with access to the private
-modules. Both the standalone Kao client and the library work on Linux and macOS.
+modules. Both the standalone Kao client and the library work on Linux, macOS and Windows.
 
 ```sh
 CGO_ENABLED=0 go build -o goagent ./cmd/goagent
@@ -91,4 +91,6 @@ tests use disposable credentials and protocol peers. See NOTICE for provenance.
 
 ### CodeBuddy protocol selection
 
-`--agents codebuddy` starts the locally installed CodeBuddy CLI with `--acp`. Ensure the device process PATH resolves a supported Node.js version (CodeBuddy 2.191.3 requires at least 18.20.8). Use `--agents codebuddy-native` only for the explicit vendor SDK backend, with its own grant and session identity. A failed ACP initialization or session continuation will not switch to native.
+`--agents codebuddy` starts the locally installed CodeBuddy CLI with `--acp`. Ensure the device process PATH resolves a supported Node.js version (CodeBuddy 2.191.3 requires at least 18.20.8). Use `--agents codebuddy-native` only for the explicit vendor SDK backend, with its own grant and session identity. A failed ACP initialization or session continuation will not switch to native. A previously enrolled `codebuddy` session using the vendor SDK can continue through ACP using its existing locally bound ID. Only a matching account, agent, workspace and logical conversation can resume it; no replacement conversation is created if continuation fails.
+
+On Windows, install the CLI for the current user, then run the same register and start commands from PowerShell with `goagent.exe`. The connector creates a private Windows ACL for each new credential profile, uses Job Objects to stop all owned subprocesses, and accepts native executables or safe local batch launchers. No administrator privileges are required. Use Windows 10/11 or Windows Server with nested Job Objects. A shared or reparse-point profile is rejected.

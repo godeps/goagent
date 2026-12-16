@@ -16,8 +16,10 @@ limits, cancellation and missing terminal replies remain distinct outcomes.
 Unknown outcome is never automatically retried.
 
 Session IDs returned by the finite ACP runner are prefixed acp: and must be
-stored by the host with the exact agent/backend/account/workspace. A prior
-vendor-native ID is not accepted by the ACP runner. Session continuation must
+stored by the host with the exact agent/backend/account/workspace. A prior vendor-native CodeBuddy ID may resume through ACP only when the host
+sets AllowLegacyCodeBuddySession for an exact previously stored local binding.
+Connect enables this for its authorized `codebuddy` conversation; the original
+opaque ID stays unchanged. Other agent IDs and untrusted raw IDs are rejected. Session continuation must
 be advertised and successful; replayed history is not emitted as new output.
 The remote client permits only locally configured executable and arguments.
 
@@ -46,7 +48,9 @@ shutdown. A real CodeBuddy 2.191.3 Linux amd64 device registered against Kao
 v1.7.2; its scoped write was approved and the declared JSON artifact was
 returned and independently verified by SHA-256 and decoded contents. Two
 additional bounded text turns in independent local ACP processes confirmed
-exact session continuity. None of these tests grants general filesystem
+exact session continuity. A bounded vendor SDK turn followed by an independent
+ACP process also reproduced the prior random verification word with the same
+provider session ID. None of these tests grants general filesystem
 access or asserts native macOS/Windows provider execution.
 
 The Node.js version used by the remote process matters: CodeBuddy 2.191.3

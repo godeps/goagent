@@ -35,9 +35,14 @@ type Emitter func(Event) error
 type Request struct {
 	Agent, Prompt, CWD, SessionID string
 	Env                           map[string]string
+	// AllowLegacyCodeBuddySession is only for a host-verified, previously stored
+	// CodeBuddy SDK session in the same account, agent and workspace.
+	AllowLegacyCodeBuddySession bool
 	// CommandHook installs process-tree cancellation in cmd.Cancel before Start.
 	CommandHook func(*exec.Cmd) error
-	// StopProcess must stop and confirm the whole owned process tree.
+	// StopProcess must stop and confirm the whole owned process tree. It can
+	// be called after a failed Start (cmd.Process == nil) to release resources
+	// allocated by CommandHook.
 	StopProcess func(*exec.Cmd) error
 }
 type Result struct {
@@ -120,7 +125,7 @@ func (p *supervisedProcess) stop(stop func(*exec.Cmd) error) error {
 	p.mu.Lock()
 	cmd := p.cmd
 	p.mu.Unlock()
-	if cmd == nil || cmd.Process == nil {
+	if cmd == nil {
 		return nil
 	}
 	return stop(cmd)

@@ -194,3 +194,31 @@ func TestACPLegacySessionAndUnconfirmedStop(t *testing.T) {
 		t.Fatalf("unconfirmed stop: %+v %v", r, err)
 	}
 }
+
+func TestACPAuthorizedLegacyContinuation(t *testing.T) {
+	for _, mode := range []string{"normal", "load-error", "no-resume"} {
+		t.Run(mode, func(t *testing.T) {
+			e, req := fixture(t, "codebuddy", mode)
+			e.CodeBuddyBackend = ""
+			req.SessionID = "native-fixture"
+			req.AllowLegacyCodeBuddySession = true
+			var started string
+			r, err := e.Run(t.Context(), req, func(ev Event) error {
+				if ev.Type == "started" {
+					started = ev.SessionID
+				}
+				if strings.Contains(ev.Text, "history") {
+					t.Error("replayed history")
+				}
+				return nil
+			}, func(context.Context, ApprovalRequest) (bool, error) { return false, nil })
+			if mode == "normal" {
+				if err != nil || r.State != Completed || !r.Stopped || r.SessionID != req.SessionID || started != req.SessionID {
+					t.Fatalf("legacy continuation: %+v %v", r, err)
+				}
+			} else if err == nil || r.State != Failed || !r.Stopped || started != "" {
+				t.Fatalf("unexpected fallback: %+v %v", r, err)
+			}
+		})
+	}
+}

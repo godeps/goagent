@@ -132,8 +132,8 @@ func (c *controls) Report(ctx context.Context, turn, id string, err error) {
 }
 
 func CheckPlatform() error {
-	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
-		return errors.New("native process tree supervision requires Linux or macOS")
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
+		return errors.New("native process tree supervision requires Linux, macOS or Windows")
 	}
 	return nil
 }
@@ -141,12 +141,11 @@ func PrepareRemoteCommand(cmd *exec.Cmd) error {
 	if e := CheckPlatform(); e != nil {
 		return e
 	}
-	prepareCommand(cmd)
-	return nil
+	return prepareCommand(cmd)
 }
 func RemoteEnvironment() map[string]string {
 	out := map[string]string{}
-	for _, k := range []string{"HOME", "USER", "PATH", "SHELL", "LANG", "LC_ALL", "TMPDIR", "CODEX_HOME", "CLAUDE_CONFIG_DIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "SSL_CERT_FILE", "SSL_CERT_DIR"} {
+	for _, k := range []string{"HOME", "USER", "PATH", "SHELL", "LANG", "LC_ALL", "TMPDIR", "CODEX_HOME", "CLAUDE_CONFIG_DIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "SSL_CERT_FILE", "SSL_CERT_DIR", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "SystemRoot", "WINDIR", "ComSpec", "TEMP", "TMP", "PATHEXT", "HOMEDRIVE", "HOMEPATH"} {
 		if v, ok := os.LookupEnv(k); ok {
 			out[k] = v
 		}

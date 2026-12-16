@@ -12,8 +12,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/godeps/goagent/connect/internal/platform"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime"
 	"time"
 
@@ -414,7 +416,7 @@ func openReconcileFiles(store *Store) (*os.Root, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !before.IsDir() || before.Mode()&os.ModeSymlink != 0 || before.Mode().Perm()&0077 != 0 {
+	if !before.IsDir() || before.Mode()&os.ModeSymlink != 0 || !platform.Private(store.dir, before) {
 		return nil, errors.New("private reconciliation directory required")
 	}
 	parent, err := os.OpenRoot(store.dir)
@@ -433,7 +435,7 @@ func openReconcileFiles(store *Store) (*os.Root, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0077 != 0 {
+	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || !platform.Private(filepath.Join(parent.Name(), "reconciliations"), info) {
 		return nil, errors.New("reconciliation receipts directory must be private and not a symlink")
 	}
 	child, err := parent.OpenRoot("reconciliations")
@@ -459,7 +461,7 @@ func readReconciliation(root *os.Root, name string) (*reconciliationReceipt, err
 	if err != nil {
 		return nil, err
 	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > maxReconcileBytes {
+	if !info.Mode().IsRegular() || !platform.Private(filepath.Join(root.Name(), name), info) || info.Size() > maxReconcileBytes {
 		return nil, errors.New("reconciliation receipt must be a private bounded regular file")
 	}
 	file, err := root.Open(name)
@@ -491,7 +493,7 @@ func readReconciliation(root *os.Root, name string) (*reconciliationReceipt, err
 }
 func writeReconciliation(root *os.Root, name string, receipt *reconciliationReceipt) error {
 	if info, err := root.Lstat(name); err == nil {
-		if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
+		if !info.Mode().IsRegular() || !platform.Private(filepath.Join(root.Name(), name), info) {
 			return errors.New("unsafe reconciliation receipt target")
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {

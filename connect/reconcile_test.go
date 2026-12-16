@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/godeps/goagent/connect/internal/platform"
 	"os"
 	"path/filepath"
 	"strings"
@@ -220,7 +221,7 @@ func TestReconcilePreservesOriginalsThenReportsOnlyHumanConfirmedFailure(t *test
 		t.Fatal("original journal or terminal ACK not preserved")
 	}
 	info, err := os.Lstat(filepath.Join(store.dir, "reconciliations", reconcileName(options)))
-	if err != nil || info.Mode().Perm() != 0600 {
+	if err != nil || !platform.Private(filepath.Join(store.dir, "reconciliations", reconcileName(options)), info) {
 		t.Fatalf("receipt is not private: %v", err)
 	}
 	// Repeating a command whose successful stdout was lost needs no active journal.

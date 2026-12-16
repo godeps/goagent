@@ -655,7 +655,7 @@ while (-not (Test-Path $env:CODEX_RELEASE_FILE)) { Start-Sleep -Milliseconds 10 
 	if err := os.WriteFile(releaseFile, nil, 0o644); err != nil {
 		t.Fatalf("release fake codex: %v", err)
 	}
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(codexTestWait)
 	for cs.turnInFlight.Load() && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -838,7 +838,7 @@ func TestSend_HandlesLargeJSONLines(t *testing.T) {
 
 	var gotTextLen int
 	var gotResult bool
-	timeout := time.After(5 * time.Second)
+	timeout := time.After(codexTestWait)
 
 	for !gotResult {
 		select {
@@ -955,7 +955,7 @@ func writeFakeCodexScript(t *testing.T, dir, shellScript, powershellScript strin
 
 func waitForArgsFile(t *testing.T, path string) []string {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(codexTestWait)
 	var last string
 	for time.Now().Before(deadline) {
 		data, err := os.ReadFile(path)
@@ -988,7 +988,7 @@ func waitForArgsFile(t *testing.T, path string) []string {
 
 func waitForFileEquals(t *testing.T, path, want string) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(codexTestWait)
 	for time.Now().Before(deadline) {
 		data, err := os.ReadFile(path)
 		if err == nil && string(data) == want {
@@ -1002,7 +1002,7 @@ func waitForFileEquals(t *testing.T, path, want string) {
 
 func waitForFileContains(t *testing.T, path, want string) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(codexTestWait)
 	for time.Now().Before(deadline) {
 		data, err := os.ReadFile(path)
 		if err == nil && strings.Contains(string(data), want) {
@@ -1215,7 +1215,7 @@ func TestClose_ForceKillsProcessStillRunningAfterTurnCompleted(t *testing.T) {
 
 func waitForThreadID(t *testing.T, cs *codexSession, want string) {
 	t.Helper()
-	timeout := time.After(5 * time.Second)
+	timeout := time.After(codexTestWait)
 	for {
 		select {
 		case <-time.After(10 * time.Millisecond):
@@ -1228,9 +1228,13 @@ func waitForThreadID(t *testing.T, cs *codexSession, want string) {
 	}
 }
 
+// Allow slow process startup on race-instrumented or heavily loaded test hosts.
+// This does not change the production process or turn timeouts.
+const codexTestWait = 20 * time.Second
+
 func waitForDoneResult(t *testing.T, events <-chan core.Event) {
 	t.Helper()
-	timeout := time.After(5 * time.Second)
+	timeout := time.After(codexTestWait)
 	for {
 		select {
 		case evt, ok := <-events:
@@ -1251,7 +1255,7 @@ func waitForDoneResult(t *testing.T, events <-chan core.Event) {
 
 func waitForFileLines(t *testing.T, path string, want int) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(codexTestWait)
 	for time.Now().Before(deadline) {
 		data, err := os.ReadFile(path)
 		if err == nil {
@@ -1439,7 +1443,7 @@ func TestTurnFailed_CapacityRetryKeepsTurnReserved(t *testing.T) {
 	if err := cs.Send("original input", "", nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	timeout := time.After(5 * time.Second)
+	timeout := time.After(codexTestWait)
 	for {
 		select {
 		case event := <-cs.Events():
@@ -1499,7 +1503,7 @@ func TestTurnFailed_NonCapacityError_NoRetry(t *testing.T) {
 		t.Fatalf("Send: %v", err)
 	}
 
-	timeout := time.After(5 * time.Second)
+	timeout := time.After(codexTestWait)
 	for {
 		select {
 		case evt := <-cs.Events():

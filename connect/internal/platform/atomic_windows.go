@@ -7,6 +7,7 @@ package platform
 
 import (
 	"errors"
+	"golang.org/x/sys/windows"
 	"os"
 	"path/filepath"
 	"strings"
@@ -37,7 +38,15 @@ func AtomicWriteFile(path string, data []byte, perm os.FileMode) error {
 	}
 	var lastErr error
 	for attempt := 0; attempt < 5; attempt++ {
-		if lastErr = os.Rename(tmpName, path); lastErr == nil {
+		from, err := windows.UTF16PtrFromString(tmpName)
+		if err != nil {
+			return err
+		}
+		to, err := windows.UTF16PtrFromString(path)
+		if err != nil {
+			return err
+		}
+		if lastErr = windows.MoveFileEx(from, to, windows.MOVEFILE_REPLACE_EXISTING|windows.MOVEFILE_WRITE_THROUGH); lastErr == nil {
 			return nil
 		}
 		if !errors.Is(lastErr, os.ErrPermission) && !isSharingViolation(lastErr) {

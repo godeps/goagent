@@ -17,10 +17,7 @@ func TestCodeBuddyNativeManifest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fs, err := remote.NewFileStore(filepath.Join(t.TempDir(), "service"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	fs := newTestRemoteStore(t)
 	svc, err := remote.NewService(fs, remote.Options{Namespace: "codebuddy-test"})
 	if err != nil {
 		t.Fatal(err)
@@ -46,12 +43,15 @@ func TestCodeBuddyNativeManifest(t *testing.T) {
 }
 
 func TestCodeBuddyNativeExecutor(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("native connection supervision requires Unix")
-	}
 	dir := t.TempDir()
 	path := filepath.Join(dir, "codebuddy")
-	if err := os.WriteFile(path, []byte("#!/bin/sh\nexit 0\n"), 0700); err != nil {
+	content := []byte("#!/bin/sh\nexit 0\n")
+	if runtime.GOOS == "windows" {
+		path += ".cmd"
+		content = []byte("@exit /b 0\r\n")
+		t.Setenv("PATHEXT", ".CMD;.EXE")
+	}
+	if err := os.WriteFile(path, content, 0700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)

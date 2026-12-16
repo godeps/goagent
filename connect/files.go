@@ -148,7 +148,7 @@ func (l *Link) upload(ctx context.Context, cwd string, x transfer, outputs []str
 		for _, part := range strings.Split(name, "/") {
 			path = filepath.Join(path, part)
 			st, e := root.Lstat(path)
-			if e != nil || st.Mode()&os.ModeSymlink != 0 || path == name && (!st.Mode().IsRegular() || st.Size() > maxFile) {
+			if e != nil || st.Mode()&os.ModeSymlink != 0 || filepath.ToSlash(path) == name && (!st.Mode().IsRegular() || st.Size() > maxFile) {
 				return errManifest
 			}
 		}
@@ -157,7 +157,7 @@ func (l *Link) upload(ctx context.Context, cwd string, x transfer, outputs []str
 			return e
 		}
 		info, err := f.Stat()
-		if err != nil || !info.Mode().IsRegular() || !singleLink(info) {
+		if err != nil || !info.Mode().IsRegular() || !singleLink(f, info) {
 			f.Close()
 			return errManifest
 		}

@@ -203,7 +203,8 @@ func (*acpHandler) WaitForTerminalExit(context.Context, native.WaitForTerminalEx
 
 func (e *Executor) runACP(ctx context.Context, req Request, cfg ACPConfig, emit Emitter, approve Approver) (result Result, retErr error) {
 	result.State = Failed
-	if req.SessionID != "" && (!strings.HasPrefix(req.SessionID, acpSessionPrefix) || len(req.SessionID) == len(acpSessionPrefix)) {
+	legacy := req.Agent == "codebuddy" && req.AllowLegacyCodeBuddySession && req.SessionID != "" && !strings.HasPrefix(req.SessionID, acpSessionPrefix)
+	if req.SessionID != "" && !legacy && (!strings.HasPrefix(req.SessionID, acpSessionPrefix) || len(req.SessionID) == len(acpSessionPrefix)) {
 		result.Stopped = true
 		return result, errors.New("session belongs to a different backend; select its original backend")
 	}
@@ -287,6 +288,11 @@ func (e *Executor) runACP(ctx context.Context, req Request, cfg ACPConfig, emit 
 		return result, errors.New("ACP session identity missing")
 	}
 	result.SessionID = acpSessionPrefix + string(sid)
+	if legacy {
+		// Retain the existing opaque binding: the server and local journal
+		// already own this ID. The execution backend is ACP on every turn.
+		result.SessionID = req.SessionID
+	}
 	h.mu.Lock()
 	h.sid = sid
 	h.active = true

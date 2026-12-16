@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright 2026 Saker AI contributors
-//go:build !linux && !darwin
+//go:build !linux && !darwin && !windows
 
 package connect
 

@@ -100,19 +100,7 @@ func ProfileDir(root, base, account string) (string, error) {
 	sum := sha256.Sum256([]byte(base + "\x00" + account))
 	return filepath.Join(root, hex.EncodeToString(sum[:])), nil
 }
-func privateDir(path string) error {
-	if err := os.MkdirAll(path, 0o700); err != nil {
-		return err
-	}
-	st, err := os.Lstat(path)
-	if err != nil {
-		return err
-	}
-	if !st.IsDir() || st.Mode().Perm()&0o077 != 0 {
-		return errors.New("connection directory must be private (0700) and not a symlink")
-	}
-	return nil
-}
+func privateDir(path string) error { return platform.PrivateDir(path) }
 func Open(root, base, account string) (*Store, error) {
 	dir, err := ProfileDir(root, base, account)
 	if err != nil {
@@ -130,7 +118,7 @@ func Open(root, base, account string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !st.Mode().IsRegular() || st.Mode().Perm()&0o077 != 0 || st.Size() > maxStateBytes {
+	if !st.Mode().IsRegular() || !platform.Private(path, st) || st.Size() > maxStateBytes {
 		return nil, errors.New("connection state must be a private bounded regular file")
 	}
 	data, err := os.ReadFile(path)
@@ -155,7 +143,7 @@ func Open(root, base, account string) (*Store, error) {
 }
 func (s *Store) Lock() (io.Closer, error) {
 	path := filepath.Join(s.dir, "owner.lock")
-	if st, err := os.Lstat(path); err == nil && (!st.Mode().IsRegular() || st.Mode().Perm()&0o077 != 0) {
+	if st, err := os.Lstat(path); err == nil && (!st.Mode().IsRegular() || !platform.Private(path, st)) {
 		return nil, errors.New("connection lock must be private and regular")
 	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
