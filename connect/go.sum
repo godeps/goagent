@@ -1,13 +1,15 @@
 github.com/BurntSushi/toml v1.6.0 h1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=
 github.com/BurntSushi/toml v1.6.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
+github.com/coder/acp-go-sdk v0.20.1-0.20261124145003-35272678141a h1:Ne9k2p5OK6wvpul4Cj1VhX44b8c+/cKuR76GrODQ+L0=
+github.com/coder/acp-go-sdk v0.20.1-0.20261124145003-35272678141a/go.mod h1:yKzM/3R9uELp4+nBAwwtkS0aN1FOFjo11CNPy37yFko=
 github.com/godeps/claude-agent-sdk-go v0.3.8-0.20261110165047-2ec71aa46674 h1:QJzIXWkTpweySOjA76YZ1Sc6AGlnA7a7iM3FrpeJtn4=
 github.com/godeps/claude-agent-sdk-go v0.3.8-0.20261110165047-2ec71aa46674/go.mod h1:Q51yl/11FHVfhlFpts5Dzx0AImQjqLBH1J0Wfk+LbMY=
 github.com/godeps/codebuddy-agent-sdk-go v0.3.1 h1:c7AHotepuV8iaNgVCs0jaEVXQWMV3VyDkzN4aEVyr9c=
 github.com/godeps/codebuddy-agent-sdk-go v0.3.1/go.mod h1:iuc0IVazoxCXQ3daw+5qpeC9i7HTMb3LZY5MO1djcFw=
 github.com/godeps/codex-sdk-go v0.5.1-0.20261111040705-1924a3524a76 h1:6qYKSFDv0HfDwMU2V+0OB9Az1CjBUlQail4BKg3ewVE=
 github.com/godeps/codex-sdk-go v0.5.1-0.20261111040705-1924a3524a76/go.mod h1:DFuH5F6kOQv5wcidWWThzz31Kvl6qs2F1Qmz1dIGSJs=
-github.com/godeps/goagent v1.4.1 h1:t+Ce6wzQAglZB3Wfz8sLB1H4wWWLI+IO8+28Yy/0dIg=
-github.com/godeps/goagent v1.4.1/go.mod h1:/Ve+vDxmqVpl8xBt0EZYxrKnDDfZt43Bux1ATGb3YEU=
+github.com/godeps/goagent v1.5.0 h1:pW0yHi9Fe4gVQH1ofKuyNhKKQR+YeVyfoGMmw1R4C+8=
+github.com/godeps/goagent v1.5.0/go.mod h1:/Ve+vDxmqVpl8xBt0EZYxrKnDDfZt43Bux1ATGb3YEU=
 github.com/godeps/goim v0.1.18 h1:8g9L7ZjhcNRpVcfhFNI+qEQ5J5sw5Oco/YVbMXmgLAM=
 github.com/godeps/goim v0.1.18/go.mod h1:0uWx1lxENiRwpQuORgbMergZjK2JrBbe2pmoN+HsM24=
 github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
